@@ -224,7 +224,7 @@ export async function* route(
       tracker.recordError(p.provider, p.model, e);
       lastError = e;
       if (mode.type === "locked") throw e;
-      yield { type: "fallback", provider: p.provider, model: p.model, reason: describe(e), discardText: text.length > 0 };
+      yield { type: "fallback", provider: p.provider, model: p.model, reason: describeError(e), discardText: text.length > 0 };
       continue;
     }
 
@@ -239,7 +239,7 @@ export async function* route(
 
   // ---- 3. Nothing worked ----
   if (lastError) {
-    throw new NoModelAvailableError("all_failed", `Every available model failed. Last error: ${describe(lastError)}`, retryAt, lastError);
+    throw new NoModelAvailableError("all_failed", `Every available model failed. Last error: ${describeError(lastError)}`, retryAt, lastError);
   }
   if (capBlocked) {
     throw new NoModelAvailableError("cap_reached", "No free model could answer, and this month's spending cap is reached", retryAt);
@@ -247,7 +247,8 @@ export async function* route(
   throw new NoModelAvailableError("all_busy", "All models are resting for now", retryAt);
 }
 
-function describe(e: ProviderError): string {
+/** A short, friendly reason for a provider error ("Rate limit reached"). */
+export function describeError(e: ProviderError): string {
   switch (e.kind) {
     case "rate_limit":
       return "Rate limit reached";

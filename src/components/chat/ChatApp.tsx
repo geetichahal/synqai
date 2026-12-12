@@ -8,6 +8,7 @@ import { chatStore, keysStore, useStore } from "@/lib/client/store";
 import { useChat } from "@/lib/client/use-chat";
 import { useOnline } from "@/lib/client/pwa";
 import { useNow } from "@/lib/client/use-now";
+import { ComparePicker, useCompare } from "./ComparePicker";
 import { Composer } from "./Composer";
 import { MessageView } from "./MessageView";
 import { ModelPicker } from "./ModelPicker";
@@ -23,7 +24,10 @@ const SUGGESTIONS = [
 export function ChatApp() {
   const messages = useStore(chatStore);
   const keys = useStore(keysStore);
-  const { live, pendingPaid, send, stop, clear, busy } = useChat();
+  const { live, pendingPaid, send, stop, choose, clear, busy } = useChat();
+  const compareMode = useCompare();
+  // In compare mode every question goes to the picked models at once.
+  const ask = (text: string) => send(text, compareMode.on && compareMode.picks.length >= 2 ? compareMode.picks : undefined);
   const now = useNow();
   const online = useOnline();
   const endRef = useRef<HTMLDivElement>(null);
@@ -64,13 +68,13 @@ export function ChatApp() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-3xl flex-1 px-4 pb-40 pt-6" role="log" aria-live="polite" aria-busy={busy}>
+      <main className="mx-auto w-full max-w-3xl flex-1 px-4 pb-56 pt-6" role="log" aria-live="polite" aria-busy={busy}>
         {all.length === 0 ? (
-          <EmptyState hasKeys={hasKeys} onPick={send} />
+          <EmptyState hasKeys={hasKeys} onPick={ask} />
         ) : (
           <div className="space-y-7">
             {all.map((m) => (
-              <MessageView key={m.id} message={m} now={now} />
+              <MessageView key={m.id} message={m} now={now} onChoose={(i) => choose(m.id, i)} />
             ))}
           </div>
         )}
@@ -84,7 +88,8 @@ export function ChatApp() {
               You&apos;re offline. Your chats are all here; new answers need the internet.
             </p>
           )}
-          <Composer busy={busy} onSend={send} onStop={stop} />
+          {hasKeys && <ComparePicker disabled={busy} />}
+          <Composer busy={busy} onSend={ask} onStop={stop} />
           <p className="mt-2 text-center text-[11px] text-muted">
             Free models can make mistakes. Your keys and chats stay in this browser.
           </p>

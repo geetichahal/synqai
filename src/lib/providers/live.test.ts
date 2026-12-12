@@ -71,6 +71,28 @@ describe.skipIf(!process.env.GEMINI_API_KEY)("live: router", () => {
     expect(events.at(-1)).toMatchObject({ type: "done", provider: "gemini" });
     expect(deps.tracker.status("groq", "llama-3.1-8b-instant").state).toBe("key_invalid");
   });
+
+  it("compares Gemini with a model whose key is bad: one answers, one shows its error", { timeout: 30_000 }, async () => {
+    const { compare } = await import("../router/compare");
+    const { QuotaTracker } = await import("../quota/tracker");
+    const { SpendTracker } = await import("../router/cost");
+    const deps = { tracker: new QuotaTracker(), spend: new SpendTracker() };
+    const events = [];
+    for await (const e of compare(
+      [{ role: "user", content: "Reply with just the word: pong" }],
+      [
+        { provider: "gemini", model: process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite" },
+        { provider: "groq", model: "llama-3.1-8b-instant" },
+      ],
+      { keys: { gemini: process.env.GEMINI_API_KEY, groq: "invalid-key-123" }, maxOutputTokens: 200 },
+      deps,
+    )) events.push(e);
+    console.log("[compare]", events.map((e) => `${e.index}:${e.type}`).join(" "));
+    const text = events.flatMap((e) => (e.index === 0 && e.type === "text" ? [e.text] : [])).join("");
+    expect(text.toLowerCase()).toContain("pong");
+    expect(events.find((e) => e.index === 0 && e.type === "done")).toBeTruthy();
+    expect(events.find((e) => e.index === 1 && e.type === "error")).toMatchObject({ message: "API key was rejected" });
+  });
 });
 
 // Fake keys against every real provider: each must say "rejected". This checks

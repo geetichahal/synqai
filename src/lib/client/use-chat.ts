@@ -16,7 +16,8 @@ import { addActivity, type ActivityEntry } from "../quota/dashboard";
 import { QuotaTracker } from "../quota/tracker";
 import { SpendTracker } from "../router/cost";
 import { completeOrder } from "../router/order";
-import { NoModelAvailableError, route, type PaidOffer } from "../router/router";
+import { compare } from "../router/compare";
+import { NoModelAvailableError, route, type ModelRef, type PaidOffer } from "../router/router";
 import { relayFetch } from "../relay";
 import { activityStore, chatStore, checksStore, keysStore, limitsStore, quotaStore, settingsStore, spendStore, type UiMessage } from "./store";
 
@@ -45,7 +46,8 @@ export function useChat() {
   const [pendingPaid, setPendingPaid] = useState<PendingPaid | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
-  const send = useCallback(async (text: string) => {
+  /** Sends a question. With `compareWith` (2–3 free models), every one of them answers side by side. */
+  const send = useCallback(async (text: string, compareWith?: ModelRef[]) => {
     const content = text.trim();
     if (!content || abortRef.current) return;
 
@@ -59,7 +61,10 @@ export function useChat() {
       content: "",
       createdAt: Date.now(),
       meta: { status: "streaming", switches: [] },
+      ...(compareWith ? { compare: compareWith.map((r) => ({ ...r, content: "", status: "streaming" as const })) } : {}),
     };
+    const started = Date.now();
+    const finishOrder: number[] = [];
     const update = (change: (r: UiMessage) => UiMessage) => {
       reply = change(reply);
       setLive(reply);
@@ -75,7 +80,35 @@ export function useChat() {
     const activity: ActivityEntry[] = [];
 
     try {
-      for await (const event of route(
+      if (compareWith) {
+        const setAnswer = (i: number, change: (a: NonNullable<UiMessage["compare"]>[number]) => NonNullable<UiMessage["compare"]>[number]) =>
+          update((r) => ({ ...r, compare: r.compare!.map((a, k) => (k === i ? change(a) : a)) }));
+        for await (const event of compare(
+          toChatMessages(history),
+          compareWith,
+          {
+            keys: keysStore.get(),
+            disabled: [...settings.disabled, ...unavailableModels(catalog, checksStore.get())],
+            signal: controller.signal,
+          },
+          { tracker, spend, catalog, createAdapter: (id) => createAdapter(id, relayFetch) },
+        )) {
+          const i = event.index;
+          if (event.type === "text") setAnswer(i, (a) => ({ ...a, content: a.content + event.text }));
+          else if (event.type === "error") setAnswer(i, (a) => ({ ...a, status: "error", error: event.message, retryAt: event.retryAt }));
+          else if (event.type === "done") {
+            finishOrder.push(i);
+            setAnswer(i, (a) => ({ ...a, status: "done", usage: event.usage, usageEstimated: event.usageEstimated, ms: Date.now() - started }));
+            activity.push({
+              t: Date.now(),
+              provider: event.provider,
+              model: event.model,
+              outcome: "answered",
+              tokens: event.usage.inputTokens + event.usage.outputTokens,
+            });
+          }
+        }
+      } else for await (const event of route(
         toChatMessages(history),
         {
           keys: keysStore.get(),
@@ -125,7 +158,11 @@ export function useChat() {
       }
     } catch (e) {
       if (isAbortError(e)) {
-        update((r) => ({ ...r, meta: { ...r.meta!, status: "stopped" } }));
+        update((r) => ({
+          ...r,
+          meta: { ...r.meta!, status: "stopped" },
+          compare: r.compare?.map((a) => (a.status === "streaming" ? { ...a, status: "stopped" as const } : a)),
+        }));
       } else {
         const message =
           e instanceof NoModelAvailableError || e instanceof ProviderError ? e.message : "Something went wrong. Please try again.";
@@ -134,6 +171,20 @@ export function useChat() {
         if (!(e instanceof NoModelAvailableError || e instanceof ProviderError)) console.error(e);
       }
     } finally {
+      if (compareWith) {
+        // The conversation continues with the first answer that finished; the student can pick another.
+        const chosen = finishOrder[0];
+        update((r) => ({
+          ...r,
+          chosen,
+          content: chosen === undefined ? "" : r.compare![chosen].content,
+          meta: {
+            ...r.meta!,
+            status: chosen !== undefined ? "done" : r.meta!.status === "stopped" ? "stopped" : "error",
+            error: chosen === undefined && r.meta!.status !== "stopped" ? (r.meta!.error ?? "None of the models could answer.") : undefined,
+          },
+        }));
+      }
       abortRef.current = null;
       setPendingPaid(null);
       quotaStore.set(tracker.getState());
@@ -146,9 +197,20 @@ export function useChat() {
 
   const stop = useCallback(() => abortRef.current?.abort(), []);
 
+  /** "Continue with this one": later questions build on the chosen compare answer. */
+  const choose = useCallback((messageId: string, index: number) => {
+    chatStore.set((prev) =>
+      prev.map((m) =>
+        m.id === messageId && m.compare?.[index]?.status === "done"
+          ? { ...m, chosen: index, content: m.compare[index].content, meta: { ...m.meta!, status: "done", error: undefined } }
+          : m,
+      ),
+    );
+  }, []);
+
   const clear = useCallback(() => {
     if (!abortRef.current) chatStore.set([]);
   }, []);
 
-  return { live, pendingPaid, send, stop, clear, busy: live !== null };
+  return { live, pendingPaid, send, stop, choose, clear, busy: live !== null };
 }

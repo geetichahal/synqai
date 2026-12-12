@@ -1,19 +1,12 @@
 "use client";
-import "katex/dist/katex.min.css";
-import ReactMarkdown from "react-markdown";
-import rehypeKatex from "rehype-katex";
-import remarkGfm from "remark-gfm";
-import remarkMath from "remark-math";
 import { SyncMark } from "@/components/Logo";
 import { formatUsd, formatWait, modelLabel, providerName } from "@/lib/client/labels";
 import type { UiMessage } from "@/lib/client/store";
-import { normalizeMath } from "@/lib/markdown/math";
+import { CompareView } from "./CompareView";
+import { Markdown } from "./Markdown";
 
-const REMARK = [remarkGfm, remarkMath];
-// throwOnError false: a half-streamed formula shows as plain text instead of crashing.
-const REHYPE: Parameters<typeof ReactMarkdown>[0]["rehypePlugins"] = [[rehypeKatex, { throwOnError: false, strict: false }]];
 
-export function MessageView({ message, now }: { message: UiMessage; now: number }) {
+export function MessageView({ message, now, onChoose }: { message: UiMessage; now: number; onChoose: (index: number) => void }) {
   if (message.role === "user") {
     return (
       <div className="animate-rise flex justify-end">
@@ -26,6 +19,8 @@ export function MessageView({ message, now }: { message: UiMessage; now: number 
       </div>
     );
   }
+
+  if (message.compare) return <CompareView message={message} now={now} onChoose={onChoose} />;
 
   const meta = message.meta!;
   const streaming = meta.status === "streaming";
@@ -76,13 +71,7 @@ export function MessageView({ message, now }: { message: UiMessage; now: number 
           </p>
         ) : null}
 
-        {message.content && (
-          <div className={`prose-chat ${streaming ? "caret" : ""}`}>
-            <ReactMarkdown remarkPlugins={REMARK} rehypePlugins={REHYPE}>
-              {normalizeMath(message.content)}
-            </ReactMarkdown>
-          </div>
-        )}
+        {message.content && <Markdown text={message.content} streaming={streaming} />}
         {streaming && !message.content && <p className="caret text-muted" aria-label="Writing" />}
 
         {meta.status === "stopped" && <p className="mt-2 text-xs text-muted">Stopped.</p>}

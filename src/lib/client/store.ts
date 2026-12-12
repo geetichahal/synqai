@@ -76,6 +76,8 @@ export interface Settings {
   paid: PaidSettings;
   disabled: string[];
   order?: ModelRef[];
+  /** Compare mode: send each question to 2–3 free models at once. */
+  compare?: { on: boolean; models: ModelRef[] };
 }
 
 export interface ReplyMeta {
@@ -93,12 +95,28 @@ export interface ReplyMeta {
   retryAt?: number;
 }
 
+/** One model's answer in a compare reply. */
+export interface CompareAnswer extends ModelRef {
+  content: string;
+  status: "streaming" | "done" | "error" | "stopped";
+  error?: string;
+  retryAt?: number;
+  usage?: { inputTokens: number; outputTokens: number };
+  usageEstimated?: boolean;
+  /** How long the full answer took. */
+  ms?: number;
+}
+
 export interface UiMessage {
   id: string;
   role: "user" | "assistant";
+  /** For a compare reply: the chosen answer, which is what later questions see. */
   content: string;
   createdAt: number;
   meta?: ReplyMeta;
+  compare?: CompareAnswer[];
+  /** Which compare answer the conversation continues with. */
+  chosen?: number;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
