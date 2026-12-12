@@ -6,6 +6,7 @@ import { NavLinks } from "@/components/NavLinks";
 import { ThemeSwitcher } from "@/components/ThemeSwitcher";
 import { chatStore, keysStore, useStore } from "@/lib/client/store";
 import { useChat } from "@/lib/client/use-chat";
+import { useOnline } from "@/lib/client/pwa";
 import { useNow } from "@/lib/client/use-now";
 import { Composer } from "./Composer";
 import { MessageView } from "./MessageView";
@@ -24,6 +25,7 @@ export function ChatApp() {
   const keys = useStore(keysStore);
   const { live, pendingPaid, send, stop, clear, busy } = useChat();
   const now = useNow();
+  const online = useOnline();
   const endRef = useRef<HTMLDivElement>(null);
   const hasKeys = Object.keys(keys).length > 0;
   const all = live ? [...messages, live] : messages;
@@ -77,6 +79,11 @@ export function ChatApp() {
 
       <div className="fixed inset-x-0 bottom-0 z-10 bg-gradient-to-t from-bg via-bg/95 to-transparent pb-4 pt-8">
         <div className="mx-auto max-w-3xl px-4">
+          {!online && (
+            <p role="status" className="mb-2 rounded-full border-theme bg-surface px-4 py-2 text-center text-xs text-warn shadow-theme">
+              You&apos;re offline. Your chats are all here; new answers need the internet.
+            </p>
+          )}
           <Composer busy={busy} onSend={send} onStop={stop} />
           <p className="mt-2 text-center text-[11px] text-muted">
             Free models can make mistakes. Your keys and chats stay in this browser.

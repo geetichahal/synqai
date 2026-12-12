@@ -16,6 +16,7 @@ SynqAI is a chat app for students who don't want to pay for AI. You add your own
 - **Maths**: formulas render properly (KaTeX), whichever style the model writes them in
 - **Three themes**: Midnight, Cloud and Pop
 - **Private by design**: your keys and chats stay in your browser
+- **Installable**: add it to your home screen or desktop; it opens offline with your saved chats
 - **Landing page**: a simulated chat that shows the switch happening, a calculator that adds up your free daily quota, and a privacy page
 
 ## How it's built
@@ -67,6 +68,12 @@ Limits apply per model on some providers (Groq, Gemini) and per account on other
 ### Landing page
 
 `/` explains the app to a first-time visitor. The hero is a **simulated** chat (no AI is called): quota bars drain as questions are answered, and you can use up a model yourself to watch the next one take over. Its logic, and the free-quota calculator's, live in [src/lib/landing/landing.ts](src/lib/landing/landing.ts) with tests, and both read the same catalog the router uses, so the page never drifts from the app. Autoplay is off for visitors who ask for reduced motion. `/privacy` spells out what is stored, where, and what the relay does.
+
+### Installable app (PWA)
+
+[manifest.ts](src/app/manifest.ts) makes SynqAI installable, opening straight into the chat. A small service worker ([public/sw.js](public/sw.js)) caches the app's pages and built files so the installed app opens without internet, showing saved chats (they live in local storage) and an offline notice. It **never handles `/api/`**, so keys and messages always go straight to the network and are never cached. The pages it caches are the same for everyone; nothing personal is in them. Icons are drawn from the logo, and the phone's status bar follows the chosen theme.
+
+Every response carries basic security headers (no framing, no MIME sniffing, no referrer), and the service worker is served with `no-cache` and a strict content security policy.
 
 ### Routing
 

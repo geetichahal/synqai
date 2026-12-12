@@ -15,7 +15,10 @@ export type ThemeId = (typeof THEMES)[number]["id"];
 
 export const THEME_KEY = "synqai:theme";
 
-export const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("${THEME_KEY}");if(t!=="midnight"&&t!=="cloud"&&t!=="pop"){t=matchMedia("(prefers-color-scheme: light)").matches?"cloud":"midnight"}document.documentElement.dataset.theme=t}catch(e){}})()`;
+/** Background of each theme, for the phone's status bar (<meta name="theme-color">). */
+export const THEME_BAR: Record<ThemeId, string> = { midnight: "#07070d", cloud: "#f5f7fb", pop: "#fff4dc" };
+
+export const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("${THEME_KEY}");if(t!=="midnight"&&t!=="cloud"&&t!=="pop"){t=matchMedia("(prefers-color-scheme: light)").matches?"cloud":"midnight"}document.documentElement.dataset.theme=t;var m=document.createElement("meta");m.name="theme-color";m.content=${JSON.stringify(THEME_BAR)}[t];document.head.appendChild(m)}catch(e){}})()`;
 
 export function currentTheme(): ThemeId {
   const t = document.documentElement.dataset.theme;
@@ -26,6 +29,7 @@ export function applyTheme(theme: ThemeId): void {
   const root = document.documentElement;
   root.classList.add("theme-transition");
   root.dataset.theme = theme;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME_BAR[theme]);
   try {
     localStorage.setItem(THEME_KEY, theme);
   } catch {

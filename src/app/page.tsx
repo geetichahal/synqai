@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { InstallButton } from "@/components/InstallButton";
 import { HeroDemo } from "@/components/landing/HeroDemo";
 import { QuotaCalculator } from "@/components/landing/QuotaCalculator";
 import { SiteFooter, SiteHeader } from "@/components/landing/SiteChrome";
@@ -29,6 +30,10 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
   {
     q: "Should I paste private things into it?",
     a: "Treat it like any free AI service. Some providers may use free-tier prompts to improve their models, so check their terms and keep personal or secret information out of your chats.",
+  },
+  {
+    q: "Can I install it like an app?",
+    a: "Yes. In Chrome or Edge on a laptop or Android, use the “Install app” button (or the install icon in the address bar). On an iPhone or iPad, open SynqAI in Safari, tap Share, then “Add to Home Screen”. The installed app opens without internet too, with your saved chats; new answers need a connection.",
   },
   {
     q: "What if a free tier changes?",
@@ -69,6 +74,7 @@ export default function Home() {
               <a href="#how" className="rounded-full border-theme bg-surface px-6 py-3 font-semibold shadow-theme transition hover:shadow-glow">
                 How it works
               </a>
+              <InstallButton className="rounded-full px-4 py-3 font-semibold text-muted transition hover:text-text" />
             </div>
             <p className="mt-4 text-xs text-muted">No sign-up. Keys and chats stay in your browser.</p>
           </div>

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Bricolage_Grotesque, Inter, JetBrains_Mono, Plus_Jakarta_Sans, Space_Grotesk } from "next/font/google";
+import { PwaSetup } from "@/components/PwaSetup";
 import { THEME_INIT_SCRIPT } from "@/lib/client/theme";
 import "./globals.css";
 
@@ -13,6 +14,8 @@ const jetbrains = JetBrains_Mono({ variable: "--font-jetbrains", subsets: ["lati
 export const metadata: Metadata = {
   title: "SynqAI · Every free AI model, one chat",
   description: "Chat with every free AI model in one place. When one runs out, the next takes over.",
+  applicationName: "SynqAI",
+  appleWebApp: { capable: true, title: "SynqAI", statusBarStyle: "black-translucent" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -26,7 +29,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        {children}
+        <PwaSetup />
+      </body>
     </html>
   );
 }
