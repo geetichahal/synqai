@@ -63,7 +63,7 @@ The evaluation also found two real problems, both fixed: the spending cap *could
 | Files | pdf.js (PDF), mammoth (Word), both loaded only when needed |
 | Voice | The browser's Web Speech API |
 | Storage | The browser's local storage, encrypted with the Web Crypto API when you sign up (no database, no server accounts) |
-| Tests | Vitest: 265 unit tests, an evaluation suite, and opt-in live tests |
+| Tests | Vitest: 265 unit tests, an evaluation suite, and opt-in live tests; browser tests with Puppeteer and Chrome |
 | Hosting | Vercel |
 
 ```
@@ -80,6 +80,7 @@ src/
     prompt/       prompt improver
     client/       stores, the password lock, React hooks (chat, voice, budget...), PWA
   eval/           the simulated world, scenarios and report
+e2e/              browser tests: account, recovery codes, auto-lock
 ```
 
 ### Providers
@@ -211,11 +212,11 @@ Everything already stays in the browser, so other visitors never see your chats.
 - an account made before recovery codes is upgraded with its data still readable, and its remembered log-in still valid;
 - a value moved to another storage name, or changed by one bit, is refused.
 
-The whole flow was also checked in a real browser on the live site, with fake API keys:
+The whole flow is also tested in a real browser by [e2e/](e2e/) (`npm run test:e2e`). Each suite uses a fresh browser profile and fake API keys, and AI replies are faked, so no provider is called:
 
-- **Signing up and logging in: 27 checks.** These include no readable key, chat or password on disk, locking spreading to other tabs, wrong passwords refused, and erasing everything.
-- **Recovery codes: 23 checks.** These include the code shown once and never stored, a wrong code refused, the right one setting a new password with data kept, a new code replacing the old, and an old-style account getting its first code.
-- **Auto-lock.** The app locks after 30 idle minutes, or stays open with "keep me logged in".
+- **[account.e2e.mjs](e2e/account.e2e.mjs): signing up and logging in, 27 checks.** These include no readable key, chat or password on disk, locking spreading to other tabs, wrong passwords refused, the password change, erasing everything, and using the app without a password.
+- **[recovery.e2e.mjs](e2e/recovery.e2e.mjs): recovery codes, 22 checks.** These include the code shown once and never stored, a wrong code refused, the right one setting a new password with data kept, a new code replacing the old, and an old-style account getting its first code.
+- **[autolock.e2e.mjs](e2e/autolock.e2e.mjs): auto-lock, 2 checks.** The page's clock is moved forward: the app locks after 30 idle minutes, or stays open with "keep me logged in".
 
 ![The log-in page, Pop theme: the password unlocks chats and keys encrypted on this device](docs/images/login.png)
 
@@ -246,6 +247,11 @@ npm test             # unit tests (offline, no API calls)
 npm run typecheck
 npm run lint
 npm run eval         # the evaluation; writes docs/EVALUATION.md (offline)
+
+# browser tests (needs Google Chrome; set CHROME_PATH if it's somewhere unusual)
+npm run build && npm start                        # in one terminal
+npm run test:e2e                                  # in another (tests http://localhost:3000)
+BASE_URL=https://synqai-nu.vercel.app npm run test:e2e   # or test the live site
 
 # optional, with your own keys
 GEMINI_API_KEY=... npm run eval:live              # short live check, added to the report

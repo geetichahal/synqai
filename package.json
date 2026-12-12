@@ -10,6 +10,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "test:live": "vitest run live",
+    "test:e2e": "node e2e/run.mjs",
     "eval": "vitest run -c vitest.eval.config.mts src/eval/run.eval.ts",
     "eval:live": "vitest run -c vitest.eval.config.mts src/eval/live.eval.ts"
   },
@@ -32,6 +33,7 @@
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
+    "puppeteer-core": "^26.1.0",
     "tailwindcss": "4.3.3",
     "typescript": "^5",
     "vitest": "^5.1.2"
