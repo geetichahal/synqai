@@ -16,6 +16,7 @@ SynqAI is a chat app for students who don't want to pay for AI. You add your own
 - **Maths**: formulas render properly (KaTeX), whichever style the model writes them in
 - **Three themes**: Midnight, Cloud and Pop
 - **Private by design**: your keys and chats stay in your browser
+- **Landing page**: a simulated chat that shows the switch happening, a calculator that adds up your free daily quota, and a privacy page
 
 ## How it's built
 
@@ -62,6 +63,10 @@ Limits apply per model on some providers (Groq, Gemini) and per account on other
 - **A 24-hour chart** of answered requests per hour, stacked by provider. Hand-drawn SVG with a hover tooltip, a legend and a table view. Each provider keeps one colour from a palette checked for colour-blind separation, with lighter steps for the light themes and darker ones for Midnight
 - **One card per free allowance**, with a meter for each limit and when the oldest use leaves the window. A resting model has a "Try it now" button; a rejected key links to setup
 - **Recent activity**: every answer and every switch, kept in a small log in the browser
+
+### Landing page
+
+`/` explains the app to a first-time visitor. The hero is a **simulated** chat (no AI is called): quota bars drain as questions are answered, and you can use up a model yourself to watch the next one take over. Its logic, and the free-quota calculator's, live in [src/lib/landing/landing.ts](src/lib/landing/landing.ts) with tests, and both read the same catalog the router uses, so the page never drifts from the app. Autoplay is off for visitors who ask for reduced motion. `/privacy` spells out what is stored, where, and what the relay does.
 
 ### Routing
 

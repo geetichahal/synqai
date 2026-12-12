@@ -38,7 +38,7 @@ export function ChatApp() {
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-20 border-b-[length:var(--border-width)] border-line bg-bg/80 backdrop-blur-md">
         <div className="mx-auto flex max-w-4xl items-center gap-1.5 px-3 py-3 sm:gap-3 sm:px-4">
-          <Link href="/chat" aria-label="SynqAI home">
+          <Link href="/" aria-label="SynqAI home">
             <Logo />
           </Link>
           <div className="flex min-w-0 flex-1 justify-center">

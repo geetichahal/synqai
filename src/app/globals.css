@@ -241,6 +241,18 @@ html.theme-transition * {
 @keyframes sync-spin { to { transform: rotate(360deg); } }
 .animate-sync { animation: sync-spin 1.4s linear infinite; }
 
+/* Moving dashes on the landing page's "how it works" connectors */
+@keyframes flow-x { to { background-position: 16px 0; } }
+@keyframes flow-y { to { background-position: 0 16px; } }
+.flow-x {
+  background: repeating-linear-gradient(90deg, var(--accent) 0 8px, transparent 8px 16px);
+  animation: flow-x 0.8s linear infinite;
+}
+.flow-y {
+  background: repeating-linear-gradient(180deg, var(--accent) 0 8px, transparent 8px 16px);
+  animation: flow-y 0.8s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }

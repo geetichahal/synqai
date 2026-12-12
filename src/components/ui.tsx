@@ -10,7 +10,7 @@ export function PageShell({ children, wide }: { children: React.ReactNode; wide?
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-20 border-b-[length:var(--border-width)] border-line bg-bg/80 backdrop-blur-md">
         <div className={`mx-auto flex items-center gap-1.5 px-3 py-3 sm:gap-3 sm:px-4 ${wide ? "max-w-5xl" : "max-w-4xl"}`}>
-          <Link href="/chat" aria-label="SynqAI chat">
+          <Link href="/" aria-label="SynqAI home">
             <Logo />
           </Link>
           <div className="flex-1" />
