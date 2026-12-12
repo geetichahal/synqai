@@ -63,7 +63,7 @@ The evaluation also found two real problems, both fixed: the spending cap *could
 | Files | pdf.js (PDF), mammoth (Word), both loaded only when needed |
 | Voice | The browser's Web Speech API |
 | Storage | The browser's local storage, encrypted with the Web Crypto API when you sign up (no database, no server accounts) |
-| Tests | Vitest: 259 unit tests, an evaluation suite, and opt-in live tests |
+| Tests | Vitest: 265 unit tests, an evaluation suite, and opt-in live tests |
 | Hosting | Vercel |
 
 ```
@@ -200,6 +200,22 @@ Everything already stays in the browser, so other visitors never see your chats.
 - **Locking** happens after 30 minutes without use, or with the lock button, and does a full page load so no hidden page keeps decrypted data in memory. "Keep me logged in" keeps the key (which can't be exported) in IndexedDB for up to 7 days.
 - **Forgot your password?** There's no reset email, because nobody else has the password. The recovery code unlocks the data key instead and sets a new password, keeping everything. Changing the password only re-locks the data key, so it's instant and nothing is re-encrypted. Settings can change the password, make a new recovery code (the old one stops working) or delete the account. Accounts made before recovery codes are upgraded at their next log-in, still without re-encrypting any data.
 - It's optional: "Use without a password" keeps the app working as before.
+
+**How it's tested.** [vault-crypto.test.ts](src/lib/client/vault-crypto.test.ts) has 16 unit tests for the cryptography:
+
+- the right password or recovery code opens the vault, and a wrong one doesn't;
+- a recovery code is accepted however it's typed back (lowercase, spaces, "o" for "0");
+- neither the password nor the code ever appears in what's stored;
+- a forgotten password is replaced with the code and every chat is kept, after which the old password stops working;
+- a new recovery code replaces the old one;
+- an account made before recovery codes is upgraded with its data still readable, and its remembered log-in still valid;
+- a value moved to another storage name, or changed by one bit, is refused.
+
+The whole flow was also checked in a real browser on the live site, with fake API keys:
+
+- **Signing up and logging in: 27 checks.** These include no readable key, chat or password on disk, locking spreading to other tabs, wrong passwords refused, and erasing everything.
+- **Recovery codes: 23 checks.** These include the code shown once and never stored, a wrong code refused, the right one setting a new password with data kept, a new code replacing the old, and an old-style account getting its first code.
+- **Auto-lock.** The app locks after 30 idle minutes, or stays open with "keep me logged in".
 
 ![The log-in page, Pop theme: the password unlocks chats and keys encrypted on this device](docs/images/login.png)
 
