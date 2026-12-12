@@ -14,7 +14,6 @@ type CompatibleId = Exclude<ProviderId, "gemini" | "anthropic">;
 export const OPENAI_COMPATIBLE: Record<CompatibleId, Omit<OpenAICompatibleOptions, "id" | "fetchFn">> = {
   groq: { baseUrl: BASE_URLS.groq },
   nvidia: { baseUrl: BASE_URLS.nvidia },
-  github: { baseUrl: BASE_URLS.github },
   openrouter: {
     baseUrl: BASE_URLS.openrouter,
     extraHeaders: { "x-title": "SynqAI" }, // app name shown in the user's OpenRouter activity

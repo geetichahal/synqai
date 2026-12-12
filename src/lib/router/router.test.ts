@@ -167,10 +167,15 @@ describe("auto mode", () => {
       long.push({ role: "assistant", content: "answer ".repeat(300) });
     }
     long.push({ role: "user", content: "Last question" });
-    scripts = { github: ok("GPT") };
-    const r = await run({ keys: { github: "gh" } }, long);
+    // A small-context model, like some free tiers have.
+    deps.catalog = [
+      { id: "mistral", name: "Small", lane: "free", limitScope: "provider", keyUrl: "", models: [{ id: "tiny", label: "Tiny", contextWindow: 8_000 }] },
+    ];
+    deps.tracker = new QuotaTracker({ now: () => clock, catalog: deps.catalog });
+    scripts = { mistral: ok("Small model") };
+    const r = await run({ keys: { mistral: "m" } }, long);
     const attempt = r.events.find((e) => e.type === "attempt");
-    expect(attempt).toMatchObject({ provider: "github" });
+    expect(attempt).toMatchObject({ provider: "mistral", model: "tiny" });
     expect(attempt && "droppedMessages" in attempt && attempt.droppedMessages).toBeGreaterThan(0);
     const sent = calls[0].request.messages;
     expect(sent.at(-1)!.content).toBe("Last question");

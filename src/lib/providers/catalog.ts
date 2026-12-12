@@ -5,7 +5,8 @@
  * that users can edit in Settings. They are only used to PREDICT when a
  * provider will run out; the provider's own 429 response is always the final
  * word (see quota/tracker.ts). Model ids should be checked against each
- * provider's live /models list when a key is added (onboarding, step 6).
+ * provider's live /models list when a key is added (see key-check.ts);
+ * models missing from a student's list are skipped automatically.
  *
  * Order matters: within a lane, earlier providers are tried first by default.
  */
@@ -78,24 +79,10 @@ export const CATALOG: ProviderConfig[] = [
     limits: { requestsPerMinute: 40 },
     keyUrl: "https://build.nvidia.com",
     models: [
-      { id: "meta/llama-3.3-70b-instruct", label: "Llama 3.3 70B (NVIDIA)", contextWindow: 131_072 },
-      { id: "deepseek-ai/deepseek-v3.1", label: "DeepSeek V3.1 (NVIDIA)", contextWindow: 131_072 },
-    ],
-  },
-  {
-    id: "github",
-    name: "GitHub Models",
-    lane: "free",
-    limitScope: "model",
-    keyUrl: "https://github.com/settings/personal-access-tokens",
-    models: [
-      {
-        // The free tier caps each request at about 8K tokens in, so the usable window is small.
-        id: "openai/gpt-4.1-mini",
-        label: "GPT-4.1 mini (GitHub)",
-        contextWindow: 8_000,
-        limits: { requestsPerMinute: 15, requestsPerDay: 150 },
-      },
+      // Checked against NVIDIA's public model list on 2026-12-12.
+      { id: "nvidia/nemotron-3-ultra-550b-a55b", label: "Nemotron 3 Ultra (NVIDIA)", contextWindow: 262_144 },
+      { id: "moonshotai/kimi-k3.1-pro", label: "Kimi K3.1 Pro (NVIDIA)", contextWindow: 131_072 },
+      { id: "z-ai/glm-5.3-flash", label: "GLM 5.3 Flash (NVIDIA)", contextWindow: 131_072 },
     ],
   },
   {
@@ -116,8 +103,9 @@ export const CATALOG: ProviderConfig[] = [
     limits: { requestsPerMinute: 20, requestsPerDay: 50 },
     keyUrl: "https://openrouter.ai/settings/keys",
     models: [
-      { id: "meta-llama/llama-3.3-70b-instruct:free", label: "Llama 3.3 70B (OpenRouter)", contextWindow: 65_536 },
-      { id: "deepseek/deepseek-chat-v3-0324:free", label: "DeepSeek V3 (OpenRouter)", contextWindow: 65_536 },
+      // Checked against OpenRouter's public model list on 2026-12-12.
+      { id: "google/gemma-4-31b-it:free", label: "Gemma 4 31B (OpenRouter)", contextWindow: 262_144 },
+      { id: "nvidia/nemotron-3-ultra-550b-a55b:free", label: "Nemotron 3 Ultra (OpenRouter)", contextWindow: 262_144 },
     ],
   },
 

@@ -6,6 +6,8 @@
  * after hydration, so server and client HTML always match.
  */
 import { useSyncExternalStore } from "react";
+import type { KeyCheck } from "../providers/key-check";
+import type { LimitOverrides } from "../providers/overrides";
 import type { ProviderId } from "../providers/types";
 import type { TrackerState } from "../quota/tracker";
 import type { SpendState } from "../router/cost";
@@ -112,3 +114,7 @@ export const settingsStore = createLocalStore<Settings>("synqai:settings", DEFAU
 export const chatStore = createLocalStore<UiMessage[]>("synqai:chat", EMPTY_CHAT);
 export const quotaStore = createLocalStore<TrackerState | null>("synqai:quota", null);
 export const spendStore = createLocalStore<SpendState | null>("synqai:spend", null);
+/** Result of the last "Test key" per provider, including its live model list. */
+export const checksStore = createLocalStore<Partial<Record<ProviderId, KeyCheck>>>("synqai:checks", {});
+/** The student's own free-tier limits, on top of the catalog's estimates. */
+export const limitsStore = createLocalStore<LimitOverrides>("synqai:limits", {});

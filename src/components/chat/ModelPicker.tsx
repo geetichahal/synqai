@@ -3,8 +3,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { SyncMark } from "@/components/Logo";
 import { formatWait, modelLabel } from "@/lib/client/labels";
 import { keysStore, quotaStore, settingsStore, useStore } from "@/lib/client/store";
+import { useCatalog, useUnavailable } from "@/lib/client/actions";
 import { useNow } from "@/lib/client/use-now";
-import { CATALOG } from "@/lib/providers/catalog";
 import { QuotaTracker, type ModelStatus } from "@/lib/quota/tracker";
 
 type Dot = { color: string; text: string };
@@ -34,8 +34,10 @@ export function ModelPicker({ disabled }: { disabled?: boolean }) {
   const keys = useStore(keysStore);
   const quota = useStore(quotaStore);
   const now = useNow();
+  const catalog = useCatalog();
+  const unavailable = useUnavailable(catalog);
 
-  const tracker = useMemo(() => new QuotaTracker({ state: quota ?? undefined, now: () => now }), [quota, now]);
+  const tracker = useMemo(() => new QuotaTracker({ state: quota ?? undefined, now: () => now, catalog }), [quota, now, catalog]);
 
   useEffect(() => {
     if (!open) return;
@@ -94,10 +96,13 @@ export function ModelPicker({ disabled }: { disabled?: boolean }) {
               <p className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-muted">
                 {lane === "free" ? "Free models" : "Paid (your own credits)"}
               </p>
-              {CATALOG.filter((p) => p.lane === lane).flatMap((p) =>
+              {catalog.filter((p) => p.lane === lane).flatMap((p) =>
                 p.models.map((m) => {
-                  const hasKey = Boolean(keys[p.id]);
-                  const dot = describe(hasKey ? tracker.status(p.id, m.id) : null, hasKey, now);
+                  const missing = unavailable.has(`${p.id}/${m.id}`);
+                  const hasKey = Boolean(keys[p.id]) && !missing;
+                  const dot = missing
+                    ? { color: "bg-line", text: "Not available for your key" }
+                    : describe(hasKey ? tracker.status(p.id, m.id) : null, hasKey, now);
                   const selected = mode.type === "locked" && mode.provider === p.id && mode.model === m.id;
                   return (
                     <Option

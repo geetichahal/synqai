@@ -6,15 +6,18 @@
  * storage only when it finishes, instead of one storage write per word.
  */
 import { useCallback, useRef, useState } from "react";
+import { CATALOG } from "../providers/catalog";
 import { ProviderError } from "../providers/errors";
 import { createAdapter } from "../providers/index";
+import { applyLimitOverrides, unavailableModels } from "../providers/overrides";
 import { isAbortError } from "../providers/sse";
 import type { ChatMessage } from "../providers/types";
 import { QuotaTracker } from "../quota/tracker";
 import { SpendTracker } from "../router/cost";
+import { completeOrder } from "../router/order";
 import { NoModelAvailableError, route, type PaidOffer } from "../router/router";
 import { relayFetch } from "../relay";
-import { chatStore, keysStore, quotaStore, settingsStore, spendStore, type UiMessage } from "./store";
+import { chatStore, checksStore, keysStore, limitsStore, quotaStore, settingsStore, spendStore, type UiMessage } from "./store";
 
 export const SYSTEM_PROMPT =
   "You are SynqAI, a helpful study assistant for students. Answer clearly and accurately. Use Markdown for structure and code.";
@@ -64,7 +67,8 @@ export function useChat() {
 
     const controller = new AbortController();
     abortRef.current = controller;
-    const tracker = new QuotaTracker({ state: quotaStore.get() ?? undefined });
+    const catalog = applyLimitOverrides(CATALOG, limitsStore.get());
+    const tracker = new QuotaTracker({ state: quotaStore.get() ?? undefined, catalog });
     const spend = new SpendTracker({ state: spendStore.get() ?? undefined });
     const settings = settingsStore.get();
 
@@ -75,13 +79,15 @@ export function useChat() {
           keys: keysStore.get(),
           mode: settings.mode,
           paid: settings.paid,
-          disabled: settings.disabled,
-          order: settings.order,
+          // Models switched off by the student, plus ones their key can't use.
+          disabled: [...settings.disabled, ...unavailableModels(catalog, checksStore.get())],
+          order: completeOrder(settings.order, catalog),
           signal: controller.signal,
         },
         {
           tracker,
           spend,
+          catalog,
           createAdapter: (id) => createAdapter(id, relayFetch),
           confirmPaid: (offer) => new Promise<boolean>((resolve) => setPendingPaid({ offer, answer: resolve })),
         },

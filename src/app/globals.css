@@ -180,6 +180,10 @@ html.theme-transition * {
 .prose-chat td { border: var(--border-width) solid var(--line); padding: 0.4em 0.7em; text-align: left; }
 .prose-chat th { background: var(--surface-2); }
 
+/* Maths: wide formulas scroll instead of overflowing on phones */
+.prose-chat .katex-display { overflow-x: auto; overflow-y: hidden; padding: 0.25em 0; }
+.prose-chat .katex { font-size: 1.08em; }
+
 /* Blinking caret while a reply streams in */
 .caret::after {
   content: "";

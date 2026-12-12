@@ -10,7 +10,6 @@ export type ProviderId =
   | "gemini"
   | "groq"
   | "nvidia"
-  | "github"
   | "openrouter"
   | "cerebras"
   | "mistral"

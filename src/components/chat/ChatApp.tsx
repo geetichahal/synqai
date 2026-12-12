@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { Logo } from "@/components/Logo";
 import { ThemeSwitcher } from "@/components/ThemeSwitcher";
 import { chatStore, keysStore, useStore } from "@/lib/client/store";
@@ -10,7 +10,6 @@ import { Composer } from "./Composer";
 import { MessageView } from "./MessageView";
 import { ModelPicker } from "./ModelPicker";
 import { PaidConfirm } from "./PaidConfirm";
-import { SettingsPanel } from "./SettingsPanel";
 
 const SUGGESTIONS = [
   "Explain recursion like I'm 12, with a Python example",
@@ -23,7 +22,6 @@ export function ChatApp() {
   const messages = useStore(chatStore);
   const keys = useStore(keysStore);
   const { live, pendingPaid, send, stop, clear, busy } = useChat();
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const now = useNow();
   const endRef = useRef<HTMLDivElement>(null);
   const hasKeys = Object.keys(keys).length > 0;
@@ -59,8 +57,8 @@ export function ChatApp() {
               </svg>
             </button>
           )}
-          <button
-            onClick={() => setSettingsOpen(true)}
+          <Link
+            href="/settings"
             aria-label="Settings"
             title="Settings"
             className="rounded-full p-2 text-muted transition hover:bg-surface-2 hover:text-text"
@@ -74,13 +72,13 @@ export function ChatApp() {
                 strokeLinejoin="round"
               />
             </svg>
-          </button>
+          </Link>
         </div>
       </header>
 
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 pb-40 pt-6" role="log" aria-live="polite" aria-busy={busy}>
         {all.length === 0 ? (
-          <EmptyState hasKeys={hasKeys} onAddKeys={() => setSettingsOpen(true)} onPick={send} />
+          <EmptyState hasKeys={hasKeys} onPick={send} />
         ) : (
           <div className="space-y-7">
             {all.map((m) => (
@@ -100,13 +98,12 @@ export function ChatApp() {
         </div>
       </div>
 
-      {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
       {pendingPaid && <PaidConfirm pending={pendingPaid} />}
     </div>
   );
 }
 
-function EmptyState({ hasKeys, onAddKeys, onPick }: { hasKeys: boolean; onAddKeys: () => void; onPick: (t: string) => void }) {
+function EmptyState({ hasKeys, onPick }: { hasKeys: boolean; onPick: (t: string) => void }) {
   return (
     <div className="animate-rise mx-auto max-w-xl pt-[12vh] text-center">
       <h1 className="font-display text-4xl font-bold tracking-tight sm:text-5xl">
@@ -129,12 +126,12 @@ function EmptyState({ hasKeys, onAddKeys, onPick }: { hasKeys: boolean; onAddKey
           ))}
         </div>
       ) : (
-        <button
-          onClick={onAddKeys}
-          className="mt-10 rounded-full border-theme bg-accent px-6 py-3 font-semibold text-on-accent shadow-glow transition hover:scale-105"
+        <Link
+          href="/setup"
+          className="mt-10 inline-block rounded-full border-theme bg-accent px-6 py-3 font-semibold text-on-accent shadow-glow transition hover:scale-105"
         >
           Add your first free key →
-        </button>
+        </Link>
       )}
     </div>
   );

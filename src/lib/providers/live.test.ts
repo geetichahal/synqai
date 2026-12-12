@@ -11,7 +11,7 @@ import type { ProviderId } from "./types";
 const LIVE: { id: ProviderId; env: string; model: string }[] = [
   { id: "gemini", env: "GEMINI_API_KEY", model: process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite" },
   { id: "groq", env: "GROQ_API_KEY", model: process.env.GROQ_MODEL ?? "llama-3.1-8b-instant" },
-  { id: "nvidia", env: "NVIDIA_API_KEY", model: process.env.NVIDIA_MODEL ?? "meta/llama-3.1-8b-instruct" },
+  { id: "nvidia", env: "NVIDIA_API_KEY", model: process.env.NVIDIA_MODEL ?? "z-ai/glm-5.3-flash" },
 ];
 
 for (const { id, env, model } of LIVE) {
@@ -70,5 +70,28 @@ describe.skipIf(!process.env.GEMINI_API_KEY)("live: router", () => {
     expect(events.find((e) => e.type === "fallback")).toMatchObject({ provider: "groq", reason: "API key was rejected" });
     expect(events.at(-1)).toMatchObject({ type: "done", provider: "gemini" });
     expect(deps.tracker.status("groq", "llama-3.1-8b-instant").state).toBe("key_invalid");
+  });
+});
+
+// Fake keys against every real provider: each must say "rejected". This checks
+// every endpoint address and the error mapping without needing real keys.
+describe.skipIf(!process.env.LIVE_KEYCHECK)("live: key check rejects fake keys everywhere", () => {
+  const ids = ["gemini", "groq", "nvidia", "openrouter", "cerebras", "mistral", "openai", "anthropic"] as const;
+  it.each(ids)("%s", { timeout: 30_000 }, async (id) => {
+    const { checkKey } = await import("./key-check");
+    const result = await checkKey(id, "invalid-key-123");
+    console.log(`[keycheck] ${id}:`, JSON.stringify(result));
+    expect(result).toMatchObject({ ok: false, kind: "auth" });
+  });
+});
+
+describe.skipIf(!process.env.GEMINI_API_KEY)("live: key check with a real Gemini key", () => {
+  it("lists models including the catalog default", { timeout: 30_000 }, async () => {
+    const { checkKey } = await import("./key-check");
+    const result = await checkKey("gemini", process.env.GEMINI_API_KEY!);
+    expect(result.ok).toBe(true);
+    const models = result.ok ? (result.models ?? []) : [];
+    console.log(`[keycheck] gemini models: ${models.length}, has default: ${models.includes("gemini-3.5-flash-lite")}`);
+    expect(models).toContain("gemini-3.5-flash-lite");
   });
 });

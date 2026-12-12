@@ -1,9 +1,17 @@
 "use client";
+import "katex/dist/katex.min.css";
 import ReactMarkdown from "react-markdown";
+import rehypeKatex from "rehype-katex";
 import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
 import { SyncMark } from "@/components/Logo";
 import { formatUsd, formatWait, modelLabel, providerName } from "@/lib/client/labels";
 import type { UiMessage } from "@/lib/client/store";
+import { normalizeMath } from "@/lib/markdown/math";
+
+const REMARK = [remarkGfm, remarkMath];
+// throwOnError false: a half-streamed formula shows as plain text instead of crashing.
+const REHYPE: Parameters<typeof ReactMarkdown>[0]["rehypePlugins"] = [[rehypeKatex, { throwOnError: false, strict: false }]];
 
 export function MessageView({ message, now }: { message: UiMessage; now: number }) {
   if (message.role === "user") {
@@ -70,7 +78,9 @@ export function MessageView({ message, now }: { message: UiMessage; now: number 
 
         {message.content && (
           <div className={`prose-chat ${streaming ? "caret" : ""}`}>
-            <ReactMarkdown remarkPlugins={[remarkGfm]}>{message.content}</ReactMarkdown>
+            <ReactMarkdown remarkPlugins={REMARK} rehypePlugins={REHYPE}>
+              {normalizeMath(message.content)}
+            </ReactMarkdown>
           </div>
         )}
         {streaming && !message.content && <p className="caret text-muted" aria-label="Writing" />}

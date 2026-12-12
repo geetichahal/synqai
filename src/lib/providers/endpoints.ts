@@ -8,7 +8,6 @@ export const BASE_URLS: Record<ProviderId, string> = {
   gemini: "https://generativelanguage.googleapis.com/v1beta",
   groq: "https://api.groq.com/openai/v1",
   nvidia: "https://integrate.api.nvidia.com/v1",
-  github: "https://models.github.ai/inference",
   openrouter: "https://openrouter.ai/api/v1",
   cerebras: "https://api.cerebras.ai/v1",
   mistral: "https://api.mistral.ai/v1",
@@ -26,9 +25,12 @@ const ALLOWED_PATHS: Record<"openai" | "gemini" | "anthropic", RegExp[]> = {
   anthropic: [/^messages$/, /^models$/],
 };
 
+/** OpenRouter's /key checks a key without using any of the free daily requests. */
+const EXTRA_PATHS: Partial<Record<ProviderId, RegExp[]>> = { openrouter: [/^key$/] };
+
 export function isAllowedPath(provider: ProviderId, path: string): boolean {
   const family = provider === "gemini" ? "gemini" : provider === "anthropic" ? "anthropic" : "openai";
-  return ALLOWED_PATHS[family].some((re) => re.test(path));
+  return [...ALLOWED_PATHS[family], ...(EXTRA_PATHS[provider] ?? [])].some((re) => re.test(path));
 }
 
 export function isProviderId(value: string): value is ProviderId {

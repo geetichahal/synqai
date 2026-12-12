@@ -2,7 +2,7 @@
 
 **Every free AI model, one chat. When one runs out, the next takes over.**
 
-SynqAI is a chat app for students who don't want to pay for AI. You add your own free API keys (Gemini, Groq, NVIDIA, GitHub Models, OpenRouter, Cerebras, Mistral), and SynqAI uses them in turn. When one provider's free quota runs out, the conversation continues on the next one, without losing context.
+SynqAI is a chat app for students who don't want to pay for AI. You add your own free API keys (Gemini, Groq, Cerebras, NVIDIA, Mistral, OpenRouter), and SynqAI uses them in turn. When one provider's free quota runs out, the conversation continues on the next one, without losing context.
 
 > Work in progress.
 
@@ -12,6 +12,8 @@ SynqAI is a chat app for students who don't want to pay for AI. You add your own
 - **Manual model picker**: stay on *Auto*, or lock the chat to one model
 - **Optional paid lane**: OpenAI and Claude keys are used only as a last resort, under a monthly spending cap you set
 - **Quota dashboard**: what's left on each provider, and paid spend so far
+- **Guided setup**: steps for each provider, a *Test key* button, and a warning when a key looks like it belongs to a different provider
+- **Maths**: formulas render properly (KaTeX), whichever style the model writes them in
 - **Three themes**: Midnight, Cloud and Pop
 - **Private by design**: your keys and chats stay in your browser
 
@@ -25,13 +27,22 @@ SynqAI is a chat app for students who don't want to pay for AI. You add your own
 
 The router is written by hand (no LiteLLM). Each provider sits behind one `ProviderAdapter` interface ([src/lib/providers/types.ts](src/lib/providers/types.ts)). Every provider error is mapped to one shared set of kinds (rate limit, auth, context length, server, network, bad request) so the router can decide whether to switch, wait or stop ([src/lib/providers/errors.ts](src/lib/providers/errors.ts)).
 
-Three adapters cover all nine providers:
+Three adapters cover all eight providers:
 
-- **OpenAI-compatible** ([openai-compatible.ts](src/lib/providers/openai-compatible.ts)): Groq, NVIDIA, GitHub Models, OpenRouter, Cerebras, Mistral, OpenAI
+- **OpenAI-compatible** ([openai-compatible.ts](src/lib/providers/openai-compatible.ts)): Groq, NVIDIA, OpenRouter, Cerebras, Mistral, OpenAI
 - **Gemini** ([gemini.ts](src/lib/providers/gemini.ts)): native API; counts "thinking" tokens toward quota
 - **Claude** ([anthropic.ts](src/lib/providers/anthropic.ts)): native Messages API, including errors that arrive mid-stream
 
 All three share one streaming parser ([sse.ts](src/lib/providers/sse.ts)) that is tested against replies cut at every possible point, including in the middle of a character.
+
+### Keeping up with free tiers
+
+Free catalogs change constantly. While building this, NVIDIA retired Llama 3.3 70B, OpenRouter's free list rotated, and GitHub Models shut down entirely (July 2026). So the catalog is only a starting point:
+
+- **Test key** ([key-check.ts](src/lib/providers/key-check.ts)) checks a key and fetches the provider's live model list. Catalog models missing from that list are skipped automatically.
+- Where the model list is public (NVIDIA, OpenRouter), listing doesn't prove the key works, so SynqAI checks it another way: OpenRouter's `/key` endpoint (which uses none of the free daily requests) or a 1-token request to NVIDIA.
+- A live test sends a fake key to every real provider and expects "rejected" from each, which checks every endpoint address at once.
+- Students can edit every free limit in Settings.
 
 ### Quota tracking
 
