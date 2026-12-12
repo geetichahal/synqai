@@ -25,7 +25,7 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
   },
   {
     q: "Can I see my chats or keys anywhere else?",
-    a: "No. They are saved only in the browser you use, and SynqAI has no accounts or database. That also means they don't sync between devices, and clearing your browser data removes them.",
+    a: "No, and nobody else who visits SynqAI can see them. They are saved only in the browser you use, and SynqAI has no server accounts or database. Sign up to lock them with a password: they're then encrypted on your device. That also means they don't sync between devices, and a forgotten password can't be reset.",
   },
   {
     q: "Should I paste private things into it?",
@@ -76,7 +76,7 @@ export default function Home() {
               </a>
               <InstallButton className="rounded-full px-4 py-3 font-semibold text-muted transition hover:text-text" />
             </div>
-            <p className="mt-4 text-xs text-muted">No sign-up. Keys and chats stay in your browser.</p>
+            <p className="mt-4 text-xs text-muted">Optional sign-up, no email. Your keys and chats stay in your browser, locked with your password.</p>
           </div>
           <HeroDemo />
         </section>
@@ -148,7 +148,7 @@ export default function Home() {
         {/* Privacy */}
         <Section id="privacy" eyebrow="Privacy" title="Your keys never leave your device">
           <div className="grid gap-3 md:grid-cols-3">
-            <Fact title="Saved in your browser" text="Keys, chats, quota and spending are stored on your device. There are no accounts and no database." />
+            <Fact title="Saved in your browser" text="Keys, chats, quota and spending are stored on your device, and encrypted with your password once you sign up. No server accounts, no database." />
             <Fact
               title="A relay that keeps nothing"
               text="Some providers block calls from browsers, so requests pass through a small relay that forwards them and stores or logs nothing."
