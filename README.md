@@ -14,6 +14,7 @@ SynqAI is a chat app for students who don't want to pay for AI. You add your own
 - **Prompt improver**: rewrite a vague question to be more specific, structured or detailed before sending it, with a gentle hint when a question looks unclear
 - **Compare mode**: send the same question to 2 or 3 free models and see their answers side by side, then choose which one the chat continues with
 - **Optional paid lane**: OpenAI and Claude keys are used only as a last resort, under a monthly spending cap you set
+- **Budget alerts**: a warning when paid spend nears your cap (at 50, 70, 80 or 90%, your choice), and before any paid reply that would push you past it
 - **Quota dashboard**: what's left on each provider, and paid spend so far
 - **Guided setup**: steps for each provider, a *Test key* button, and a warning when a key looks like it belongs to a different provider
 - **Maths**: formulas render properly (KaTeX), whichever style the model writes them in
@@ -87,6 +88,16 @@ Every response carries basic security headers (no framing, no MIME sniffing, no 
 3. Paid models, only if enabled, only with the student's OK, and only if the **worst-case** cost of the reply fits under the monthly cap, so the cap can never be exceeded
 
 When a model fails, the router records why, tells the UI (and whether to clear a half-finished reply), and moves on. Before each attempt the history is trimmed to fit that model's context window ([trim.ts](src/lib/router/trim.ts)). In *locked* mode the student's chosen model is used alone and its errors are shown, not hidden.
+
+### Budget alerts
+
+The paid lane already refuses any reply whose worst-case cost would go over the monthly cap. Budget alerts warn the student *before* that point, using the logic in [src/lib/router/budget.ts](src/lib/router/budget.ts):
+
+- **Chat banner.** Once this month's spend passes the warning level (80% by default; 50, 70 or 90% in Settings), a banner shows what's spent, what's left and the date the cap resets (the 1st, UTC). A second banner appears when the cap is effectively used up. Each can be dismissed, and stays dismissed until the next level or the next month.
+- **Before a paid reply.** The "use a paid model?" prompt says if this one reply could take the student past the warning level, or use up almost all of the cap.
+- **Settings and dashboard.** The spend bar changes colour at the warning level and marks where it is; the dashboard's spend tile shows "▲ 85% of cap" or "■ Cap reached".
+
+Alerts use the same spend record as the cap, so they're counted in this browser like everything else.
 
 ### Compare mode
 

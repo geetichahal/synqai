@@ -8,6 +8,7 @@ import { chatStore, keysStore, useStore } from "@/lib/client/store";
 import { useChat } from "@/lib/client/use-chat";
 import { useOnline } from "@/lib/client/pwa";
 import { useNow } from "@/lib/client/use-now";
+import { BudgetAlert } from "./BudgetAlert";
 import { ComparePicker, useCompare } from "./ComparePicker";
 import { Composer } from "./Composer";
 import { MessageView } from "./MessageView";
@@ -83,6 +84,7 @@ export function ChatApp() {
 
       <div className="fixed inset-x-0 bottom-0 z-10 bg-gradient-to-t from-bg via-bg/95 to-transparent pb-4 pt-8">
         <div className="mx-auto max-w-3xl px-4">
+          <BudgetAlert />
           {!online && (
             <p role="status" className="mb-2 rounded-full border-theme bg-surface px-4 py-2 text-center text-xs text-warn shadow-theme">
               You&apos;re offline. Your chats are all here; new answers need the internet.

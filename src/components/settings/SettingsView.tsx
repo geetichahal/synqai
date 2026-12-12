@@ -5,6 +5,7 @@ import { Badge, buttonSecondary, inputClass, PageShell, Toggle } from "@/compone
 import { useCatalog, useUnavailable } from "@/lib/client/actions";
 import { formatUsd, modelLabel } from "@/lib/client/labels";
 import {
+  memoryStore,
   chatStore,
   checksStore,
   keysStore,
@@ -18,6 +19,7 @@ import { useNow } from "@/lib/client/use-now";
 import { CATALOG } from "@/lib/providers/catalog";
 import { limitKey } from "@/lib/providers/overrides";
 import type { ProviderConfig, QuotaLimits } from "@/lib/providers/types";
+import { budget, DEFAULT_WARN_AT, WARN_LEVELS } from "@/lib/router/budget";
 import { SpendTracker } from "@/lib/router/cost";
 import { completeOrder, moveModel } from "@/lib/router/order";
 
@@ -256,7 +258,9 @@ function PaidSection() {
   const spent = new SpendTracker({ state: spendState ?? undefined, now: () => now }).spentThisMonth();
   const paid = settings.paid;
   const setPaid = (change: Partial<typeof paid>) => settingsStore.set((s) => ({ ...s, paid: { ...s.paid, ...change } }));
-  const share = paid.monthlyCapUsd > 0 ? Math.min(1, spent / paid.monthlyCapUsd) : 0;
+  const warnAt = paid.warnAt ?? DEFAULT_WARN_AT;
+  const b = budget(spent, paid.monthlyCapUsd, warnAt);
+  const share = b.share;
 
   return (
     <Section
@@ -281,6 +285,16 @@ function PaidSection() {
           />
         </label>
         <label className="flex items-center justify-between gap-4 text-sm">
+          <span>Warn me at</span>
+          <select value={warnAt} onChange={(e) => setPaid({ warnAt: Number(e.target.value) })} className={`${inputClass} w-auto`}>
+            {WARN_LEVELS.map((w) => (
+              <option key={w} value={w}>
+                {Math.round(w * 100)}% of the cap
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex items-center justify-between gap-4 text-sm">
           <span>Before each paid reply</span>
           <select value={paid.approval} onChange={(e) => setPaid({ approval: e.target.value as "ask" | "auto" })} className={`${inputClass} w-auto`}>
             <option value="ask">Ask me</option>
@@ -294,9 +308,21 @@ function PaidSection() {
               <strong>{formatUsd(spent)}</strong> of {formatUsd(paid.monthlyCapUsd)}
             </span>
           </div>
-          <div className="mt-2 h-2 overflow-hidden rounded-full bg-surface-2">
-            <div className={`h-full rounded-full ${share > 0.8 ? "bg-warn" : "bg-accent"}`} style={{ width: `${share * 100}%` }} />
+          <div className="relative mt-2 h-2 overflow-hidden rounded-full bg-surface-2">
+            <div
+              className={`h-full rounded-full ${b.level === "reached" ? "bg-danger" : b.level === "warn" ? "bg-warn" : "bg-accent"}`}
+              style={{ width: `${share * 100}%` }}
+            />
+            {/* Where the warning starts */}
+            <span className="absolute inset-y-0 w-0.5 bg-muted/60" style={{ left: `${warnAt * 100}%` }} aria-hidden="true" />
           </div>
+          {b.level !== "ok" && (
+            <p className={`mt-2 text-xs font-medium ${b.level === "reached" ? "text-danger" : "text-warn"}`}>
+              {b.level === "reached"
+                ? "▲ Cap reached: paid replies are paused until next month. Free models still work."
+                : `▲ ${Math.round(share * 100)}% of your cap used. You'll be warned in the chat.`}
+            </p>
+          )}
         </div>
       </div>
     </Section>
@@ -313,7 +339,12 @@ function DataSection() {
   return (
     <Section id="data" title="Your data" intro="Everything below is stored only in this browser. Nothing is kept on our server.">
       <div className="flex flex-wrap gap-2">
-        <button type="button" className={buttonSecondary} onClick={() => act("Clear the chat", () => chatStore.set([]))}>
+        <button type="button" className={buttonSecondary} onClick={() =>
+            act("Clear the chat", () => {
+              chatStore.set([]);
+              memoryStore.set((m) => ({ ...m, summary: null }));
+            })
+          }>
           Clear chat
         </button>
         <button type="button" className={buttonSecondary} onClick={() => act("Reset usage counters", () => quotaStore.set(null))}>

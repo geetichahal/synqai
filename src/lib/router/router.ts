@@ -40,6 +40,8 @@ export interface PaidSettings {
   monthlyCapUsd: number;
   /** "ask" before each paid reply, or "auto" (still under the cap). */
   approval: "ask" | "auto";
+  /** Share of the cap at which to warn (budget alerts), e.g. 0.8. */
+  warnAt?: number;
 }
 
 export interface RouteOptions {

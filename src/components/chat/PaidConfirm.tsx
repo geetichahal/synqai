@@ -1,12 +1,18 @@
 "use client";
 import { useEffect, useRef } from "react";
 import { formatUsd, modelLabel } from "@/lib/client/labels";
+import { settingsStore } from "@/lib/client/store";
 import type { PendingPaid } from "@/lib/client/use-chat";
+import { DEFAULT_WARN_AT, replyImpact } from "@/lib/router/budget";
 
 /** Asked before a reply is sent to a paid model. */
 export function PaidConfirm({ pending }: { pending: PendingPaid }) {
   const { offer, answer } = pending;
   const yesRef = useRef<HTMLButtonElement>(null);
+  const paid = settingsStore.get().paid;
+  const warnAt = paid.warnAt ?? DEFAULT_WARN_AT;
+  const spent = paid.monthlyCapUsd - offer.remainingUsd;
+  const impact = replyImpact(spent, offer.maxUsd, paid.monthlyCapUsd, warnAt);
 
   useEffect(() => {
     yesRef.current?.focus();
@@ -35,6 +41,13 @@ export function PaidConfirm({ pending }: { pending: PendingPaid }) {
           </p>
           <p>{formatUsd(offer.remainingUsd)} left of this month&apos;s cap.</p>
         </div>
+        {impact !== "ok" && (
+          <p role="note" className={`mt-3 rounded-[calc(var(--radius)-6px)] bg-surface-2 px-3 py-2 text-xs font-medium ${impact === "reached" ? "text-danger" : "text-warn"}`}>
+            {impact === "reached"
+              ? "▲ This reply could use up almost all of what's left this month."
+              : `▲ This reply could take you past ${Math.round(warnAt * 100)}% of your monthly cap.`}
+          </p>
+        )}
         <div className="mt-6 flex gap-2">
           <button
             onClick={() => answer(false)}

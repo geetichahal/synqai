@@ -11,6 +11,7 @@ import type { LimitOverrides } from "../providers/overrides";
 import type { ProviderId } from "../providers/types";
 import { EMPTY_MEMORY, type MemoryState, type MemoryUse } from "../memory/memory";
 import type { ActivityEntry } from "../quota/dashboard";
+import type { AlertsSeen } from "../router/budget";
 import type { TrackerState } from "../quota/tracker";
 import type { SpendState } from "../router/cost";
 import type { ModelRef, PaidSettings, RouteMode } from "../router/router";
@@ -147,3 +148,5 @@ export const limitsStore = createLocalStore<LimitOverrides>("synqai:limits", {})
 export const activityStore = createLocalStore<ActivityEntry[]>("synqai:activity", EMPTY_ACTIVITY);
 /** Notes about the student and the summary of this chat (see lib/memory). */
 export const memoryStore = createLocalStore<MemoryState>("synqai:memory", EMPTY_MEMORY);
+/** Budget alerts the student closed this month (each shows once). */
+export const budgetAlertsStore = createLocalStore<AlertsSeen | null>("synqai:budget-alerts", null);

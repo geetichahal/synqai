@@ -12,6 +12,7 @@ import { activityStore, keysStore, quotaStore, settingsStore, spendStore, useSto
 import { useNow } from "@/lib/client/use-now";
 import { buildBuckets, hourlyUsage, summarize, switchesSince, type BucketView, type Meter } from "@/lib/quota/dashboard";
 import { DAY, QuotaTracker, emptyState } from "@/lib/quota/tracker";
+import { budget, DEFAULT_WARN_AT } from "@/lib/router/budget";
 import { SpendTracker } from "@/lib/router/cost";
 import { formatTime, seriesColor, UsageChart } from "./UsageChart";
 
@@ -34,6 +35,7 @@ export function DashboardView() {
   const slots = useMemo(() => hourlyUsage(state, now), [state, now]);
   const summary = summarize(buckets);
   const spent = new SpendTracker({ state: spendState ?? undefined, now: () => now }).spentThisMonth();
+  const spendLevel = spent > 0 || settings.paid.enabled ? budget(spent, settings.paid.monthlyCapUsd, settings.paid.warnAt ?? DEFAULT_WARN_AT).level : "ok";
   const missing = catalog.filter((p) => p.lane === "free" && !keys[p.id]);
 
   const tryNow = (b: BucketView) => {
@@ -65,6 +67,13 @@ export function DashboardView() {
               label="Paid spend this month"
               value={formatUsd(spent)}
               note={settings.paid.enabled ? `Cap ${formatUsd(settings.paid.monthlyCapUsd)}` : "Paid lane is off"}
+              badge={
+                spendLevel === "reached" ? (
+                  <Badge tone="danger">■ Cap reached</Badge>
+                ) : spendLevel === "warn" ? (
+                  <Badge tone="warn">▲ {Math.round((spent / settings.paid.monthlyCapUsd) * 100)}% of cap</Badge>
+                ) : null
+              }
             />
           </div>
 
@@ -150,10 +159,13 @@ function Card({ children, className = "" }: { children: React.ReactNode; classNa
   return <div className={`rounded-theme border-theme bg-surface p-4 shadow-theme sm:p-5 ${className}`}>{children}</div>;
 }
 
-function Tile({ label, value, note }: { label: string; value: string; note: string }) {
+function Tile({ label, value, note, badge }: { label: string; value: string; note: string; badge?: React.ReactNode }) {
   return (
     <Card>
-      <p className="text-xs font-medium text-muted">{label}</p>
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-xs font-medium text-muted">{label}</p>
+        {badge}
+      </div>
       <p className="mt-1 font-display text-3xl font-bold tracking-tight">{value}</p>
       <p className="mt-1 text-[11px] leading-snug text-muted">{note}</p>
     </Card>
