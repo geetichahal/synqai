@@ -18,7 +18,8 @@ import {
   useStore,
 } from "@/lib/client/store";
 import { useNow } from "@/lib/client/use-now";
-import { changePassword, eraseEverything, lock, reloadTo, useVault } from "@/lib/client/vault";
+import { changePassword, eraseEverything, lock, newRecoveryCode, reloadTo, useVault } from "@/lib/client/vault";
+import { RecoveryCodeBox } from "@/components/auth/AuthViews";
 import { passwordProblem } from "@/lib/client/vault-crypto";
 import { CATALOG } from "@/lib/providers/catalog";
 import { limitKey } from "@/lib/providers/overrides";
@@ -336,7 +337,8 @@ function PaidSection() {
 }
 
 function AccountSection() {
-  const { status, name, stay } = useVault();
+  const { status, name, stay, hasRecovery } = useVault();
+  const [shownCode, setShownCode] = useState<string | null>(null);
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -363,9 +365,10 @@ function AccountSection() {
     setBusy(true);
     setMsg(null);
     try {
-      const ok = await changePassword(current, next);
-      setMsg(ok ? { ok: true, text: "Password changed. Everything is now encrypted with the new one." } : { ok: false, text: "Your current password isn't right." });
-      if (ok) {
+      const result = await changePassword(current, next);
+      setMsg(result.ok ? { ok: true, text: "Password changed. Use the new one from now on." } : { ok: false, text: "Your current password isn't right." });
+      if (result.recoveryCode) setShownCode(result.recoveryCode);
+      if (result.ok) {
         setCurrent("");
         setNext("");
         setConfirm("");
@@ -413,7 +416,7 @@ function AccountSection() {
           <input type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} className={`${inputClass} mt-1`} />
         </label>
         <button type="submit" className={`${buttonSecondary} justify-self-start`} disabled={busy || !current || !next}>
-          {busy ? "Re-encrypting…" : "Change password"}
+          {busy ? "Changing…" : "Change password"}
         </button>
         {msg && (
           <p role={msg.ok ? "status" : "alert"} className={`text-sm ${msg.ok ? "text-ok" : "text-danger"}`}>
@@ -421,6 +424,8 @@ function AccountSection() {
           </p>
         )}
       </form>
+
+      <RecoverySettings hasRecovery={!!hasRecovery} shownCode={shownCode} setShownCode={setShownCode} />
 
       <div className="mt-8">
         <h3 className="font-semibold">Delete account</h3>
@@ -438,6 +443,70 @@ function AccountSection() {
         </button>
       </div>
     </Section>
+  );
+}
+
+function RecoverySettings({
+  hasRecovery,
+  shownCode,
+  setShownCode,
+}: {
+  hasRecovery: boolean;
+  shownCode: string | null;
+  setShownCode: (c: string | null) => void;
+}) {
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  if (shownCode) {
+    return (
+      <div className="mt-8 max-w-md">
+        <h3 className="font-semibold">Your new recovery code</h3>
+        <p className="mb-3 mt-1 text-sm text-muted">The old code no longer works. Save this one before you leave this page.</p>
+        <RecoveryCodeBox code={shownCode} doneLabel="Done" onDone={() => setShownCode(null)} />
+      </div>
+    );
+  }
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const code = await newRecoveryCode(password);
+      if (code) {
+        setPassword("");
+        setShownCode(code);
+      } else setError("Your password isn't right.");
+    } catch {
+      setError("Couldn't make a new code. Nothing was changed.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form onSubmit={submit} className="mt-8 grid max-w-md gap-3" noValidate>
+      <h3 className="font-semibold">Recovery code</h3>
+      <p className="text-sm text-muted">
+        {hasRecovery
+          ? "Lets you set a new password if you forget yours. Lost it, or think someone saw it? Make a new one: the old one stops working."
+          : "You don't have one yet. It lets you set a new password if you forget yours."}
+      </p>
+      <label className="text-sm">
+        Your password
+        <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className={`${inputClass} mt-1`} />
+      </label>
+      <button type="submit" className={`${buttonSecondary} justify-self-start`} disabled={busy || !password}>
+        {busy ? "Making a code…" : hasRecovery ? "Make a new recovery code" : "Make a recovery code"}
+      </button>
+      {error && (
+        <p role="alert" className="text-sm text-danger">
+          {error}
+        </p>
+      )}
+    </form>
   );
 }
 

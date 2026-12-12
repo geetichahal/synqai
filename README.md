@@ -195,10 +195,10 @@ A model needs 3 answers before it gets a rank, and the page says "Close race" wh
 
 Everything already stays in the browser, so other visitors never see your chats. The account protects them from someone using the same computer. [src/lib/client/vault.ts](src/lib/client/vault.ts) and [vault-crypto.ts](src/lib/client/vault-crypto.ts):
 
-- **Sign up** turns the password into a key in the browser (PBKDF2, 600,000 rounds of SHA-256, random salt). Every store is then saved encrypted (AES-256-GCM, a fresh IV per write, each value tied to its storage name). Data from before signing up is encrypted too, and the plain copies are removed. The password is never stored or sent anywhere.
+- **Sign up** makes a random data key, and every store is saved encrypted with it (AES-256-GCM, a fresh IV per write, each value tied to its storage name). The data key is only stored locked twice: by a key stretched from the password (PBKDF2, 600,000 rounds of SHA-256, random salt) and by one from a **recovery code** (20 random characters, shown once to save). Data from before signing up is encrypted too, and the plain copies are removed. The password and code are never stored or sent anywhere.
 - **Log in** decrypts everything into memory; each change is encrypted again before it's saved. Open tabs stay in sync, and locking one locks them all.
 - **Locking** happens after 30 minutes without use, or with the lock button, and does a full page load so no hidden page keeps decrypted data in memory. "Keep me logged in" keeps the key (which can't be exported) in IndexedDB for up to 7 days.
-- **No reset email**, because nobody else has the password: forgetting it means erasing this device's SynqAI data and starting again. Settings can change the password (everything is re-encrypted) or delete the account.
+- **Forgot your password?** There's no reset email, because nobody else has the password. The recovery code unlocks the data key instead and sets a new password, keeping everything. Changing the password only re-locks the data key, so it's instant and nothing is re-encrypted. Settings can change the password, make a new recovery code (the old one stops working) or delete the account. Accounts made before recovery codes are upgraded at their next log-in, still without re-encrypting any data.
 - It's optional: "Use without a password" keeps the app working as before.
 
 ![The log-in page, Pop theme: the password unlocks chats and keys encrypted on this device](docs/images/login.png)

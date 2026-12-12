@@ -25,7 +25,7 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
   },
   {
     q: "Can I see my chats or keys anywhere else?",
-    a: "No, and nobody else who visits SynqAI can see them. They are saved only in the browser you use, and SynqAI has no server accounts or database. Sign up to lock them with a password: they're then encrypted on your device. That also means they don't sync between devices, and a forgotten password can't be reset.",
+    a: "No, and nobody else who visits SynqAI can see them. They are saved only in the browser you use, and SynqAI has no server accounts or database. Sign up to lock them with a password: they're then encrypted on your device. That also means they don't sync between devices, and a forgotten password is replaced with the recovery code you get when you sign up.",
   },
   {
     q: "Should I paste private things into it?",

@@ -7,8 +7,8 @@ import { Logo, SyncMark } from "@/components/Logo";
 import { ThemeSwitcher } from "@/components/ThemeSwitcher";
 import { buttonPrimary, inputClass } from "@/components/ui";
 import { STORE_KEYS } from "@/lib/client/store";
-import { eraseEverything, logIn, reloadTo, safeNext, signUp, skipPassword, useVault } from "@/lib/client/vault";
-import { passwordProblem, passwordStrength } from "@/lib/client/vault-crypto";
+import { eraseEverything, logIn, recoverWithCode, reloadTo, safeNext, signUp, skipPassword, useVault } from "@/lib/client/vault";
+import { normalizeRecoveryCode, passwordProblem, passwordStrength } from "@/lib/client/vault-crypto";
 
 const noop = () => () => {};
 /** Whether this browser has SynqAI data from before signing up (it gets encrypted too). */
@@ -187,6 +187,88 @@ function Working({ children }: { children: React.ReactNode }) {
   );
 }
 
+// ---------- Recovery code ----------
+
+/** Shown once after sign-up, a new code, or an older account's first log-in. */
+export function RecoveryCodeBox({ code, onDone, doneLabel }: { code: string; onDone: () => void; doneLabel: string }) {
+  const [saved, setSaved] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const download = () => {
+    const text = [
+      "SynqAI recovery code",
+      "",
+      code,
+      "",
+      "If you forget your SynqAI password, open the log-in page, choose",
+      '"Forgot your password?" and enter this code to set a new one.',
+      "It works only on the device where you created it.",
+      "",
+      "Keep it private: with this code and that device, anyone can open your SynqAI data.",
+      `Created ${new Date().toLocaleString()}`,
+    ].join("\n");
+    const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "synqai-recovery-code.txt";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+  return (
+    <div className="space-y-4">
+      <p
+        aria-label={`Recovery code: ${code.split("").join(" ")}`}
+        className="select-all whitespace-nowrap rounded-[calc(var(--radius)-6px)] border-theme bg-surface-2 px-3 py-4 text-center font-mono text-[15px] font-semibold tracking-wide min-[400px]:text-base sm:text-lg"
+      >
+        {code}
+      </p>
+      <div className="flex gap-2">
+        <button
+          type="button"
+          className="flex-1 rounded-[calc(var(--radius)-4px)] border-theme bg-surface-2 px-3 py-2 text-sm font-medium transition hover:brightness-95"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(code);
+              setCopied(true);
+            } catch {
+              setCopied(false);
+            }
+          }}
+        >
+          {copied ? "Copied ✓" : "Copy"}
+        </button>
+        <button
+          type="button"
+          className="flex-1 rounded-[calc(var(--radius)-4px)] border-theme bg-surface-2 px-3 py-2 text-sm font-medium transition hover:brightness-95"
+          onClick={download}
+        >
+          Download as a file
+        </button>
+      </div>
+      <Notice>
+        <strong className="text-text">This is your way back in if you forget your password.</strong> It won&apos;t be shown again. Keep it
+        somewhere safe and private: a notes app, a password manager or on paper.
+      </Notice>
+      <label className="flex items-start gap-2.5 text-sm">
+        <input type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} className="mt-0.5 size-4 accent-[var(--accent)]" />
+        I&apos;ve saved my recovery code
+      </label>
+      <button type="button" className={`${buttonPrimary} w-full py-2.5`} disabled={!saved} onClick={onDone}>
+        {doneLabel}
+      </button>
+    </div>
+  );
+}
+
+function RecoveryShell({ title, intro, code, onDone }: { title: string; intro: string; code: string; onDone: () => void }) {
+  return (
+    <AuthShell>
+      <Card title={title} intro={intro}>
+        <RecoveryCodeBox code={code} onDone={onDone} doneLabel="Continue →" />
+      </Card>
+    </AuthShell>
+  );
+}
+
 // ---------- Sign up ----------
 
 export function SignupView() {
@@ -198,8 +280,20 @@ export function SignupView() {
   const [remember, setRemember] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [code, setCode] = useState<string | null>(null);
   const hasData = useSyncExternalStore(noop, hasPlainData, () => false);
   const strengthId = useId();
+
+  if (code) {
+    return (
+      <RecoveryShell
+        title="Save your recovery code"
+        intro="Your account is ready. If you ever forget your password, this code lets you set a new one without losing anything."
+        code={code}
+        onDone={() => router.replace(nextPath())}
+      />
+    );
+  }
 
   if (status === "loading") {
     return (
@@ -230,8 +324,7 @@ export function SignupView() {
     setError(null);
     setBusy(true);
     try {
-      await signUp(password, name, remember);
-      router.replace(nextPath());
+      setCode(await signUp(password, name, remember));
     } catch (err) {
       setBusy(false);
       setError(err instanceof Error ? err.message : "Couldn't create the account. Try again.");
@@ -267,8 +360,8 @@ export function SignupView() {
           <RememberBox checked={remember} onChange={setRemember} />
           {hasData && <Notice>You&apos;ve used SynqAI here before. Your keys, chats and memory will be encrypted too.</Notice>}
           <Notice>
-            <strong className="text-text">There&apos;s no reset email.</strong> If you forget this password, the only way back in is to erase
-            SynqAI&apos;s data on this device and start again.
+            <strong className="text-text">No reset email.</strong> Next, you&apos;ll get a recovery code to save. It&apos;s the only way to set a
+            new password if you forget this one.
           </Notice>
           {error && (
             <p role="alert" className="text-sm font-medium text-danger">
@@ -306,18 +399,34 @@ export function SignupView() {
 
 // ---------- Log in ----------
 
+const quietButton = "rounded-[calc(var(--radius)-4px)] px-3 py-2 hover:text-text";
+const outlineButton = "flex-1 rounded-[calc(var(--radius)-4px)] border-theme bg-surface-2 px-3 py-2 font-medium transition hover:brightness-95";
+
 export function LoginView() {
-  const { status, name } = useVault();
+  const { status, name, hasRecovery } = useVault();
   const router = useRouter();
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [forgot, setForgot] = useState<"closed" | "open" | "sure">("closed");
+  const [forgot, setForgot] = useState<"closed" | "open" | "code" | "erase">("closed");
+  const [code, setCode] = useState<string | null>(null);
 
+  // Already logged in (another tab, or a recovery just now): move on. A log-in from this form moves on itself.
   useEffect(() => {
-    if (status === "open") router.replace(nextPath());
-  }, [status, router]);
+    if (status === "open" && !busy && !code) router.replace(nextPath());
+  }, [status, busy, code, router]);
+
+  if (code) {
+    return (
+      <RecoveryShell
+        title="New: a recovery code"
+        intro="SynqAI now gives every account a recovery code. If you forget your password, it lets you set a new one without losing anything."
+        code={code}
+        onDone={() => router.replace(nextPath())}
+      />
+    );
+  }
 
   if (status === "loading" || status === "open") {
     return (
@@ -357,16 +466,24 @@ export function LoginView() {
     );
   }
 
+  if (forgot === "code") {
+    return <RecoverView remember={remember} setRemember={setRemember} onBack={() => setForgot("open")} />;
+  }
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!password) return setError("Enter your password.");
     setError(null);
     setBusy(true);
     try {
-      const ok = await logIn(password, remember);
-      if (!ok) {
+      const result = await logIn(password, remember);
+      if (!result.ok) {
         setBusy(false);
         setError("That password isn't right. Check Caps Lock and try again.");
+      } else if (result.recoveryCode) {
+        setCode(result.recoveryCode); // an older account: show its new code first
+      } else {
+        router.replace(nextPath());
       }
     } catch (err) {
       setBusy(false);
@@ -391,45 +508,133 @@ export function LoginView() {
         </form>
 
         <div className="mt-6 text-center text-sm text-muted">
-          {forgot === "closed" ? (
+          {forgot === "closed" && (
             <button type="button" className="underline underline-offset-4 hover:text-text" onClick={() => setForgot("open")}>
               Forgot your password?
             </button>
-          ) : (
+          )}
+          {forgot === "open" && (
             <div className="space-y-3 text-left">
-              <Notice>
-                Your data is encrypted with your password, and it isn&apos;t stored anywhere, so nobody can reset it, including us. You can erase
-                SynqAI&apos;s data on this device (keys, chats, memory, usage) and start again.
-              </Notice>
-              {forgot === "open" ? (
-                <div className="flex gap-2">
-                  <button type="button" className="flex-1 rounded-[calc(var(--radius)-4px)] border-theme bg-surface-2 px-3 py-2 font-medium text-danger" onClick={() => setForgot("sure")}>
-                    Erase and start again
+              {hasRecovery ? (
+                <>
+                  <Notice>
+                    Use the recovery code you saved when you signed up to set a new password. Your chats and keys stay as they are.
+                  </Notice>
+                  <button type="button" className={`${buttonPrimary} w-full`} onClick={() => setForgot("code")}>
+                    Use my recovery code
                   </button>
-                  <button type="button" className="rounded-[calc(var(--radius)-4px)] px-3 py-2 hover:text-text" onClick={() => setForgot("closed")}>
-                    Cancel
-                  </button>
-                </div>
+                </>
               ) : (
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    className="flex-1 rounded-[calc(var(--radius)-4px)] border-theme bg-danger px-3 py-2 font-semibold text-white"
-                    onClick={async () => {
-                      await eraseEverything();
-                      reloadTo("/signup");
-                    }}
-                  >
-                    Yes, erase everything on this device
-                  </button>
-                  <button type="button" className="rounded-[calc(var(--radius)-4px)] px-3 py-2 hover:text-text" onClick={() => setForgot("closed")}>
-                    Cancel
-                  </button>
-                </div>
+                <Notice>
+                  This account was made before recovery codes, and nobody else has your password, so it can&apos;t be reset. You&apos;ll get a
+                  recovery code the next time you log in.
+                </Notice>
               )}
+              <div className="flex gap-2">
+                <button type="button" className={`${outlineButton} text-danger`} onClick={() => setForgot("erase")}>
+                  {hasRecovery ? "Lost the code too? Start again" : "Erase and start again"}
+                </button>
+                <button type="button" className={quietButton} onClick={() => setForgot("closed")}>
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+          {forgot === "erase" && (
+            <div className="space-y-3 text-left">
+              <Notice tone="danger">
+                This erases SynqAI&apos;s data on this device (keys, chats, memory, usage) so you can sign up again. It can&apos;t be undone.
+              </Notice>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  className="flex-1 rounded-[calc(var(--radius)-4px)] border-theme bg-danger px-3 py-2 font-semibold text-white"
+                  onClick={async () => {
+                    await eraseEverything();
+                    reloadTo("/signup");
+                  }}
+                >
+                  Yes, erase everything on this device
+                </button>
+                <button type="button" className={quietButton} onClick={() => setForgot("open")}>
+                  Back
+                </button>
+              </div>
             </div>
           )}
         </div>
+      </Card>
+    </AuthShell>
+  );
+}
+
+function RecoverView({ remember, setRemember, onBack }: { remember: boolean; setRemember: (v: boolean) => void; onBack: () => void }) {
+  const [code, setCode] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const strengthId = useId();
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!normalizeRecoveryCode(code)) return setError("A recovery code has 20 letters and numbers, like K7QF-2M9X-….");
+    const problem = passwordProblem(password, confirm);
+    if (problem) return setError(problem);
+    setError(null);
+    setBusy(true);
+    try {
+      if (!(await recoverWithCode(code, password, remember))) {
+        setBusy(false);
+        setError("That recovery code isn't right. Check it and try again.");
+      }
+      // On success the page moves on by itself (status becomes open).
+    } catch (err) {
+      setBusy(false);
+      setError(err instanceof Error ? err.message : "Couldn't use the code. Try again.");
+    }
+  };
+
+  return (
+    <AuthShell>
+      <Card title="Set a new password" intro="Enter the recovery code you saved, then choose a new password. Your chats and keys stay as they are.">
+        <form onSubmit={submit} className="space-y-4" noValidate>
+          <div>
+            <label htmlFor="recovery-code" className="text-sm font-medium">
+              Recovery code
+            </label>
+            <input
+              id="recovery-code"
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              autoFocus
+              placeholder="XXXX-XXXX-XXXX-XXXX-XXXX"
+              className={`${inputClass} mt-1 font-mono tracking-wider`}
+            />
+          </div>
+          <div>
+            <PasswordField label="New password" value={password} onChange={setPassword} autoComplete="new-password" describedBy={strengthId} />
+            <StrengthMeter password={password} id={strengthId} />
+          </div>
+          <PasswordField label="Confirm new password" value={confirm} onChange={setConfirm} autoComplete="new-password" />
+          <RememberBox checked={remember} onChange={setRemember} />
+          {error && (
+            <p role="alert" className="text-sm font-medium text-danger">
+              {error}
+            </p>
+          )}
+          <button type="submit" className={`${buttonPrimary} w-full py-2.5`} disabled={busy}>
+            {busy ? <Working>Unlocking…</Working> : "Set new password"}
+          </button>
+        </form>
+        <p className="mt-6 text-center text-sm">
+          <button type="button" className="text-muted underline underline-offset-4 hover:text-text" onClick={onBack}>
+            Back
+          </button>
+        </p>
       </Card>
     </AuthShell>
   );

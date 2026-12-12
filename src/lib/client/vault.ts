@@ -19,8 +19,11 @@ import {
   decryptText,
   encryptText,
   keyFits,
-  openVault,
+  openWithPassword,
+  openWithRecovery,
   parseMeta,
+  setPassword,
+  setRecoveryCode,
   VAULT_META_KEY,
   VAULT_SKIP_KEY,
   type VaultMeta,
@@ -33,6 +36,8 @@ export interface VaultState {
   name?: string;
   /** "session": locks after 30 minutes without use. "remember": stays open until a set day. */
   stay?: "session" | "remember";
+  /** Whether a recovery code exists (accounts made before recovery codes get one at their next log-in). */
+  hasRecovery?: boolean;
 }
 
 export const IDLE_LOCK_MS = 30 * 60_000;
@@ -111,7 +116,7 @@ async function loadAll(k: CryptoKey): Promise<void> {
 function openWith(k: CryptoKey, meta: VaultMeta, stay: "session" | "remember") {
   key = k;
   lockStorage.useEncrypted(true, queueWrite);
-  setState({ status: "open", name: meta.name, stay });
+  setState({ status: "open", name: meta.name, stay, hasRecovery: meta.v === 2 });
 }
 
 // ---------- Staying logged in (IndexedDB) ----------
@@ -187,20 +192,34 @@ async function start() {
   }
   if (s) void clearSession();
   lockStorage.useEncrypted(true, null);
-  setState({ status: "locked", name: meta.name });
+  setState({ status: "locked", name: meta.name, hasRecovery: meta.v === 2 });
+}
+
+async function restart(before: Promise<void>) {
+  await before;
+  key = null;
+  lockStorage.memory.clear();
+  await start();
+  refreshAllStores();
 }
 
 function onStorage(e: StorageEvent) {
+  if (e.key === VAULT_META_KEY && key) {
+    // Password or recovery code changed in another tab: the data key is the same, so carry on.
+    const k = key;
+    const meta = readMeta();
+    if (meta) {
+      void keyFits(meta, k).then((fits) => {
+        if (key !== k) return;
+        if (fits) setState({ ...state, name: meta.name, hasRecovery: meta.v === 2 });
+        else void restart(Promise.resolve(pending.clear())); // a different vault now: drop the old key's changes
+      });
+      return;
+    }
+  }
   if (e.key === VAULT_META_KEY || e.key === LOCK_SIGNAL_KEY || (e.key === null && state.status === "open")) {
-    // Locked, password changed, or everything erased in another tab: save what's
-    // waiting (unless the password changed, when the old key no longer fits), then start again.
-    const before = e.key === LOCK_SIGNAL_KEY ? flush() : Promise.resolve(pending.clear());
-    void before.then(async () => {
-      key = null;
-      lockStorage.memory.clear();
-      await start();
-      refreshAllStores();
-    });
+    // Locked, signed up or everything erased in another tab: save what's waiting, then start again.
+    void restart(e.key === LOCK_SIGNAL_KEY ? flush() : Promise.resolve(pending.clear()));
     return;
   }
   if (key && e.key?.startsWith(ENC_PREFIX)) {
@@ -233,9 +252,10 @@ function ensureStarted() {
 
 // ---------- What the pages call ----------
 
-export async function signUp(password: string, name: string | undefined, remember: boolean): Promise<void> {
+/** Creates the account. Returns the recovery code, to show once. */
+export async function signUp(password: string, name: string | undefined, remember: boolean): Promise<string> {
   if (readMeta()) throw new Error("This device already has an account. Log in instead.");
-  const { meta, key: k } = await createVault(password, name);
+  const { meta, key: k, recoveryCode } = await createVault(password, name);
   // Encrypt what's already here (a student who used SynqAI before signing up keeps everything).
   const existing = new Map<string, string>();
   for (const n of STORE_KEYS) {
@@ -243,25 +263,86 @@ export async function signUp(password: string, name: string | undefined, remembe
     if (v !== null) existing.set(n, v);
   }
   for (const [n, v] of existing) localStorage.setItem(encName(n), await encryptText(k, v, n));
-  localStorage.setItem(VAULT_META_KEY, JSON.stringify(meta));
+  writeMeta(meta);
   for (const n of existing.keys()) localStorage.removeItem(n);
   localStorage.removeItem(VAULT_SKIP_KEY);
   lockStorage.memory.clear();
   existing.forEach((v, n) => lockStorage.memory.set(n, v));
   await rememberKey(k, remember);
   openWith(k, meta, remember ? "remember" : "session");
+  return recoveryCode;
 }
 
-/** False if the password is wrong. */
-export async function logIn(password: string, remember: boolean): Promise<boolean> {
+export interface Unlocked {
+  ok: boolean;
+  /** Set when the student must save a (new) recovery code before going on. */
+  recoveryCode?: string;
+}
+
+/** ok: false if the password is wrong. An account from before recovery codes gets one now. */
+export async function logIn(password: string, remember: boolean): Promise<Unlocked> {
+  let meta = readMeta();
+  if (!meta) throw new Error("There's no account on this device yet.");
+  const opened = await openWithPassword(meta, password);
+  if (!opened) return { ok: false };
+  let recoveryCode: string | undefined;
+  if (meta.v === 1) {
+    // Same data key, now also unlockable by a recovery code: nothing is re-encrypted.
+    const up = await setRecoveryCode(meta, opened, password);
+    writeMeta(up.meta);
+    meta = up.meta;
+    recoveryCode = up.recoveryCode;
+  }
+  await loadAll(opened.key);
+  await rememberKey(opened.key, remember);
+  openWith(opened.key, meta, remember ? "remember" : "session");
+  return { ok: true, recoveryCode };
+}
+
+/** Forgot password: the recovery code sets a new one. ok: false if the code is wrong. */
+export async function recoverWithCode(code: string, newPassword: string, remember: boolean): Promise<boolean> {
   const meta = readMeta();
   if (!meta) throw new Error("There's no account on this device yet.");
-  const k = await openVault(meta, password);
-  if (!k) return false;
-  await loadAll(k);
-  await rememberKey(k, remember);
-  openWith(k, meta, remember ? "remember" : "session");
+  const opened = await openWithRecovery(meta, code);
+  if (!opened) return false;
+  const { meta: next } = await setPassword(meta, opened, newPassword);
+  writeMeta(next);
+  await loadAll(opened.key);
+  await rememberKey(opened.key, remember);
+  openWith(opened.key, next, remember ? "remember" : "session");
   return true;
+}
+
+/** A new recovery code (the old one stops working). Null if the password is wrong. */
+export async function newRecoveryCode(password: string): Promise<string | null> {
+  const meta = readMeta();
+  if (!meta || !key) return null;
+  const opened = await openWithPassword(meta, password);
+  if (!opened) return null;
+  const { meta: next, recoveryCode } = await setRecoveryCode(meta, opened, password);
+  writeMeta(next);
+  setState({ ...state, hasRecovery: true });
+  return recoveryCode;
+}
+
+/**
+ * ok: false if the current password is wrong. Only the password's wrapping of the
+ * data key changes, so nothing is re-encrypted and other tabs stay logged in.
+ * An account from before recovery codes also gets its first one.
+ */
+export async function changePassword(current: string, next: string): Promise<Unlocked> {
+  const meta = readMeta();
+  if (!meta || !key) return { ok: false };
+  const opened = await openWithPassword(meta, current);
+  if (!opened) return { ok: false };
+  const { meta: updated, recoveryCode } = await setPassword(meta, opened, next);
+  writeMeta(updated);
+  setState({ ...state, hasRecovery: true });
+  return { ok: true, recoveryCode };
+}
+
+function writeMeta(meta: VaultMeta) {
+  localStorage.setItem(VAULT_META_KEY, JSON.stringify(meta));
 }
 
 async function rememberKey(k: CryptoKey, remember: boolean) {
@@ -276,32 +357,8 @@ export async function lock(): Promise<void> {
   lockStorage.memory.clear();
   lockStorage.useEncrypted(true, null);
   localStorage.setItem(LOCK_SIGNAL_KEY, String(Date.now())); // other tabs lock too
-  setState({ status: "locked", name: readMeta()?.name });
-}
-
-/** False if the current password is wrong. Other open tabs move to the new password. */
-export async function changePassword(current: string, next: string): Promise<boolean> {
   const meta = readMeta();
-  const old = key;
-  if (!meta || !old) return false;
-  if (!(await openVault(meta, current))) return false;
-  await flush();
-  key = null; // changes made meanwhile wait, then are saved with the new key
-  try {
-    const { meta: fresh, key: k } = await createVault(next, meta.name);
-    fresh.createdAt = meta.createdAt;
-    const sealed: [string, string][] = [];
-    for (const [n, v] of lockStorage.memory) sealed.push([encName(n), await encryptText(k, v, n)]);
-    await rememberKey(k, state.stay === "remember"); // before the new meta, so other tabs find this key
-    for (const [n, v] of sealed) localStorage.setItem(n, v);
-    localStorage.setItem(VAULT_META_KEY, JSON.stringify(fresh));
-    key = k;
-    void flush();
-    return true;
-  } catch (err) {
-    key = old;
-    throw err;
-  }
+  setState({ status: "locked", name: meta?.name, hasRecovery: meta?.v === 2 });
 }
 
 /** Deletes the account and every bit of SynqAI data on this device (the theme stays). */

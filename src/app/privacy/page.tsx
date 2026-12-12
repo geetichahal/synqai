@@ -15,7 +15,7 @@ const STORED: [string, string][] = [
   ["Activity", "The last 200 answers and switches, for the quota page."],
   ["Paid spend", "How much the paid lane has spent this month."],
   ["Settings", "Model order, limits you edited, paid-lane settings and your theme."],
-  ["Account", "If you sign up: your first name (optional), a random salt and a check value used to tell a right password from a wrong one. Never your password."],
+  ["Account", "If you sign up: your first name (optional), and your encryption key locked twice, once by your password and once by your recovery code. Never the password or the code themselves."],
 ];
 
 export default function PrivacyPage() {
@@ -56,16 +56,19 @@ export default function PrivacyPage() {
             to a server, so the account doesn&apos;t sync: on another device, you sign up there.
           </li>
           <li>
-            Your password is turned into an encryption key in your browser (PBKDF2 with 600,000 rounds of SHA-256). Your keys, chats, memory, usage
-            and settings are encrypted with it (AES-256-GCM) before they&apos;re saved. The password itself is never stored or sent anywhere.
+            Your keys, chats, memory, usage and settings are encrypted with a random key (AES-256-GCM) before they&apos;re saved. That key is only
+            ever saved locked: once with your password (stretched with PBKDF2, 600,000 rounds of SHA-256) and once with your recovery code. The
+            password and the code are never stored or sent anywhere.
           </li>
           <li>
             SynqAI locks itself after 30 minutes without use, or when you press the lock button. If you tick &ldquo;keep me logged in&rdquo;, the
             key is kept in this browser (it can&apos;t be copied out) for up to 7 days, so don&apos;t tick it on a shared computer.
           </li>
           <li>
-            Because nobody else has your password, nobody can reset it, including us. If you forget it, you can erase SynqAI&apos;s data on this
-            device and start again.
+            There&apos;s no reset email, because nobody else has your password, including us. Instead, signing up gives you a{" "}
+            <strong className="text-text">recovery code</strong> to save: if you forget your password, it sets a new one and keeps your data. Lose
+            both, and the only way back in is to erase SynqAI&apos;s data on this device and start again. Keep the code private: with it and this
+            device, anyone can open your data.
           </li>
           <li>
             The lock protects your data on this device. Once you send a message, it goes to the AI provider as described below, the same as
