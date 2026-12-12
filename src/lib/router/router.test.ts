@@ -192,6 +192,21 @@ describe("auto mode", () => {
   });
 });
 
+describe("a rejected key", () => {
+  it("skips the provider's other models instead of trying the same bad key again", async () => {
+    scripts = { groq: fail(new ProviderError("auth", "Invalid API Key", { status: 401 })), gemini: ok("Gemini") };
+    const order = [
+      { provider: "groq" as const, model: "llama-3.3-70b-versatile" },
+      { provider: "groq" as const, model: "openai/gpt-oss-120b" },
+      { provider: "gemini" as const, model: "gemini-3.5-flash-lite" },
+    ];
+    const r = await run({ keys: { groq: "bad", gemini: "g" }, order });
+    expect(calls.map((c) => c.provider)).toEqual(["groq", "gemini"]);
+    expect(r.events.filter((e) => e.type === "fallback")).toHaveLength(1);
+    expect(r.done).toMatchObject({ provider: "gemini" });
+  });
+});
+
 describe("when nothing is available", () => {
   it("asks for a key when there are none", async () => {
     const r = await run({ keys: {} });

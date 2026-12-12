@@ -170,8 +170,11 @@ export async function* route(
   let lastError: ProviderError | undefined;
   let capBlocked = false;
   let paidApproved = paid.approval === "auto";
+  // A rejected key is rejected for every model of that provider: don't try its other models.
+  const rejectedKeys = new Set<ProviderId>();
 
   for (const p of [...ready, ...maybe, ...paidPlan]) {
+    if (rejectedKeys.has(p.provider)) continue;
     let replyCostUsd: (u: Usage) => number = () => 0;
 
     if (p.lane === "paid") {
@@ -225,6 +228,7 @@ export async function* route(
       }
       if (!(e instanceof ProviderError)) throw e;
       tracker.recordError(p.provider, p.model, e);
+      if (e.kind === "auth") rejectedKeys.add(p.provider);
       lastError = e;
       if (mode.type === "locked") throw e;
       yield { type: "fallback", provider: p.provider, model: p.model, reason: describeError(e), kind: e.kind, discardText: text.length > 0 };
