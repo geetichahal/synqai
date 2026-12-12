@@ -1,11 +1,12 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Logo } from "@/components/Logo";
 import { NavLinks } from "@/components/NavLinks";
 import { ThemeSwitcher } from "@/components/ThemeSwitcher";
-import { chatStore, keysStore, useStore } from "@/lib/client/store";
+import { chatStore, keysStore, STORAGE_FULL_EVENT, useStore } from "@/lib/client/store";
 import { useChat } from "@/lib/client/use-chat";
+import type { FileText } from "@/lib/files/files";
 import { useOnline } from "@/lib/client/pwa";
 import { useNow } from "@/lib/client/use-now";
 import { BudgetAlert } from "./BudgetAlert";
@@ -28,18 +29,42 @@ export function ChatApp() {
   const { live, pendingPaid, send, stop, choose, rate, clear, busy } = useChat();
   const compareMode = useCompare();
   // In compare mode every question goes to the picked models at once.
-  const ask = (text: string) => send(text, compareMode.on && compareMode.picks.length >= 2 ? compareMode.picks : undefined);
+  const ask = (text: string, files?: FileText[]) => send(text, compareMode.on && compareMode.picks.length >= 2 ? compareMode.picks : undefined, files);
   const now = useNow();
   const online = useOnline();
-  const endRef = useRef<HTMLDivElement>(null);
+  const [storageFull, setStorageFull] = useState(false);
+  // The message area at the bottom grows (files, suggestions, alerts): keep the last answer clear of it.
+  const dockRef = useRef<HTMLDivElement>(null);
+  const [dockHeight, setDockHeight] = useState(0);
+  useEffect(() => {
+    const el = dockRef.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => setDockHeight(el.offsetHeight));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  useEffect(() => {
+    const onFull = () => setStorageFull(true);
+    window.addEventListener(STORAGE_FULL_EVENT, onFull);
+    return () => window.removeEventListener(STORAGE_FULL_EVENT, onFull);
+  }, []);
   const hasKeys = Object.keys(keys).length > 0;
   const all = live ? [...messages, live] : messages;
 
   // Follow the reply as it streams, unless the student scrolled up to read.
+  // Whether they're at the bottom is decided when they scroll, before the page grows.
+  const followRef = useRef(true);
   useEffect(() => {
-    const nearBottom = window.innerHeight + window.scrollY >= document.body.scrollHeight - 160;
-    if (nearBottom) endRef.current?.scrollIntoView({ block: "end" });
-  }, [all.length, live?.content]);
+    const onScroll = () => {
+      followRef.current = window.innerHeight + window.scrollY >= document.body.scrollHeight - 160;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+  useEffect(() => {
+    // To the very bottom: the end of the chat then sits just above the message box, not behind it.
+    if (followRef.current) window.scrollTo({ top: document.documentElement.scrollHeight });
+  }, [all.length, live?.content, dockHeight]);
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -69,7 +94,7 @@ export function ChatApp() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-3xl flex-1 px-4 pb-56 pt-6" role="log" aria-live="polite" aria-busy={busy}>
+      <main className="mx-auto w-full max-w-3xl flex-1 px-4 pb-56 pt-6" style={dockHeight ? { paddingBottom: dockHeight + 24 } : undefined} role="log" aria-live="polite" aria-busy={busy}>
         {all.length === 0 ? (
           <EmptyState hasKeys={hasKeys} onPick={ask} />
         ) : (
@@ -79,15 +104,19 @@ export function ChatApp() {
             ))}
           </div>
         )}
-        <div ref={endRef} />
       </main>
 
-      <div className="fixed inset-x-0 bottom-0 z-10 bg-gradient-to-t from-bg via-bg/95 to-transparent pb-4 pt-8">
+      <div ref={dockRef} className="fixed inset-x-0 bottom-0 z-10 bg-gradient-to-t from-bg via-bg/95 to-transparent pb-4 pt-8">
         <div className="mx-auto max-w-3xl px-4">
           <BudgetAlert />
           {!online && (
             <p role="status" className="mb-2 rounded-full border-theme bg-surface px-4 py-2 text-center text-xs text-warn shadow-theme">
               You&apos;re offline. Your chats are all here; new answers need the internet.
+            </p>
+          )}
+          {storageFull && (
+            <p role="alert" className="mb-2 rounded-theme border-theme bg-surface px-4 py-2 text-xs text-warn shadow-theme">
+              This browser&apos;s storage is full, so the latest messages won&apos;t be kept after a reload. Start a new chat (+) to free space.
             </p>
           )}
           {hasKeys && <ComparePicker disabled={busy} />}

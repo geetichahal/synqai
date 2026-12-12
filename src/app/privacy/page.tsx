@@ -9,6 +9,7 @@ const STORED: [string, string][] = [
   ["API keys", "The keys you add, one per provider."],
   ["Chats", "Your current conversation."],
   ["Quota counts", "When each model was used and how many tokens it took, for the last 24 hours."],
+  ["Files you attach", "The text of each file, saved with the chat. Files are read in your browser; the text goes to the model with your question, like the rest of the chat. The file itself is never uploaded to us."],
   ["Leaderboard", "For each answer: which model, a rough topic (code, maths, writing or everyday), timings, whether it failed, and your 👍/👎. Never the question or answer text. Clear it on the Leaderboard page."],
   ["Memory", "Notes about you and a summary of the current chat, if memory is on. You can view, edit or clear them on the Memory page."],
   ["Activity", "The last 200 answers and switches, for the quota page."],
@@ -76,6 +77,13 @@ export default function PrivacyPage() {
           Your messages are processed by the provider that answers them, under that provider&apos;s own terms and privacy policy. Some providers
           may use free-tier prompts to improve their models. Check the terms of the providers you add, and keep passwords, personal details and
           anything secret out of your chats.
+        </p>
+
+        <H2>Voice typing</H2>
+        <p className="text-muted">
+          The microphone button uses your browser&apos;s built-in speech recognition. Your browser sends the audio to its maker&apos;s speech
+          service (Google for Chrome and Edge, Apple for Safari) and puts the words in the message box. SynqAI never receives the audio, and
+          nothing goes to a model until you press Send. If you&apos;d rather not, just type.
         </p>
 
         <H2>No tracking</H2>

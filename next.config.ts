@@ -1,12 +1,12 @@
 import type { NextConfig } from "next";
 
 // Basic hardening for a page that holds API keys: no framing, no MIME sniffing,
-// no referrer leaks, and no access to device features the app doesn't use.
+// no referrer leaks, and no device features except the microphone (voice typing, this site only).
 const SECURITY_HEADERS = [
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "no-referrer" },
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=(), payment=()" },
 ];
 
 const nextConfig: NextConfig = {

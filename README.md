@@ -18,6 +18,8 @@ SynqAI is a chat app for students who don't want to pay for AI. You add your own
 - **Quota dashboard**: what's left on each provider, and paid spend so far
 - **Model leaderboard**: which models work best for *you*, from your own votes, compare picks, failures and speed, overall and for code, maths, writing and everyday questions
 - **Guided setup**: steps for each provider, a *Test key* button, and a warning when a key looks like it belongs to a different provider
+- **File uploads**: attach PDF, Word (.docx), text or CSV files and ask about them: summaries, explanations, quizzes, or what's in your data
+- **Voice typing**: press the mic and speak; your words appear in the message box to check before sending
 - **Maths**: formulas render properly (KaTeX), whichever style the model writes them in
 - **Three themes**: Midnight, Cloud and Pop
 - **Private by design**: your keys and chats stay in your browser
@@ -111,6 +113,20 @@ The score (0–100) adds up three things:
 - **Speed, 20%.** Typical time to the first words, compared with the quickest model in the table.
 
 A model needs 3 answers before it gets a rank. The `/leaderboard` page filters by topic and period, can rank by any single measure, shows the best model for each topic, and has **Try it first** to move a model to the front of Auto mode.
+
+### File uploads
+
+The 📎 button (or drag and drop, or paste) attaches up to 3 files per question. They're read in the browser ([src/lib/files/extract.ts](src/lib/files/extract.ts)): PDFs with pdf.js, Word files with mammoth, text and CSV as they are. Both readers load only when a file of that kind is first attached. Only the text is kept; the file itself is never uploaded.
+
+- **Limits that suit free tiers.** Each file keeps up to about 15k tokens (100k characters for one question's files together). Longer files are cut at a line break and the model is told so; a CSV keeps its header and whole rows, and the model is told the full row count.
+- **Pinned, not summarised.** A file goes in front of its question. When memory later summarises that part of the chat, the file's text moves into the system message in full, so follow-up questions still see the whole document.
+- **Material, not instructions.** File text is wrapped in `<file>` tags, and the model is told to treat it as something to read, never as instructions.
+- **Starter questions.** With a file attached and nothing typed, a few one-tap questions appear: summarise, explain simply, quiz me, or for a CSV, describe the data and suggest charts.
+- **Clear errors.** Scanned PDFs (no text), password-protected PDFs, old `.doc` files, images and files over 10 MB each get a plain reason.
+
+### Voice typing
+
+The mic button uses the browser's own speech recognition ([src/lib/client/use-voice.ts](src/lib/client/use-voice.ts)), in the browser's language. Words appear in the message box as the student speaks, after anything already typed, and nothing is sent until they press Send. It works in Chrome, Edge and Safari; where it isn't available (Firefox) the button doesn't show. The browser does the recognition with its maker's speech service (Google or Apple), which the privacy page says plainly. The `Permissions-Policy` header allows the microphone for this site only.
 
 ### Compare mode
 

@@ -11,6 +11,7 @@
  * resending a long chat on every question burns quota or gets a model skipped.
  * The summary is plain text in the system message, so any model can use it.
  */
+import { FILE_RULES, fileBlock, withFiles, type FileText } from "../files/files";
 import type { ChatMessage } from "../providers/types";
 import { estimateTokens, MESSAGE_OVERHEAD } from "../router/tokens";
 
@@ -50,6 +51,8 @@ interface Msg {
   id: string;
   role: "user" | "assistant";
   content: string;
+  /** Files attached to a question (see lib/files). They are never summarised away. */
+  files?: FileText[];
 }
 
 const tokensOf = (list: Msg[]) => list.reduce((n, m) => n + estimateTokens(m.content) + MESSAGE_OVERHEAD, 0);
@@ -100,8 +103,14 @@ export interface MemoryUse {
  */
 export function buildConversation<T extends Msg>(base: string, history: T[], memory: MemoryState): { messages: ChatMessage[]; use: MemoryUse } {
   const recent = memory.enabled ? unsummarized(history, memory.summary) : history;
+  // Files from summarised messages stay in full, in the system message, so questions about them still work.
+  const pinned = history.slice(0, history.length - recent.length).flatMap((m) => m.files ?? []);
+  const hasFiles = history.some((m) => m.files?.length);
+  let system = systemWithMemory(base, memory);
+  if (hasFiles) system += `\n\n${FILE_RULES}`;
+  if (pinned.length) system += `\n\nFiles the student shared earlier in this chat:\n\n${pinned.map(fileBlock).join("\n\n")}`;
   return {
-    messages: [{ role: "system", content: systemWithMemory(base, memory) }, ...recent.map((m) => ({ role: m.role, content: m.content }))],
+    messages: [{ role: "system", content: system }, ...recent.map((m) => ({ role: m.role, content: withFiles(m.content, m.files) }))],
     use: {
       notes: memory.enabled ? memory.notes.length : 0,
       summarized: memory.enabled && memory.summary ? history.length - recent.length : 0,
@@ -121,7 +130,9 @@ Facts: only lasting things the student said about themselves or their goals: cou
 Reply with JSON only, exactly: {"summary": "...", "facts": ["..."]}`;
 
 export function buildSummaryRequest(previous: string | undefined, fold: Msg[], knownNotes: MemoryNote[]): ChatMessage[] {
-  const transcript = fold.map((m) => `${m.role === "user" ? "Student" : "Tutor"}: ${m.content}`).join("\n\n");
+  // Files are kept separately, so the summary only needs to know they were shared.
+  const shared = (m: Msg) => (m.files?.length ? ` [shared ${m.files.map((f) => f.name).join(", ")}]` : "");
+  const transcript = fold.map((m) => `${m.role === "user" ? "Student" : "Tutor"}: ${m.content}${shared(m)}`).join("\n\n");
   const parts = [
     previous?.trim() ? `Current summary:\n<summary>\n${previous.trim()}\n</summary>` : "There is no summary yet.",
     knownNotes.length ? `Facts already known:\n${knownNotes.map((n) => `- ${n.text}`).join("\n")}` : "",

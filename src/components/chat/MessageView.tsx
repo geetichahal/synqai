@@ -4,6 +4,7 @@ import { formatUsd, formatWait, modelLabel, providerName } from "@/lib/client/la
 import type { UiMessage } from "@/lib/client/store";
 import { CompareView } from "./CompareView";
 import { Markdown } from "./Markdown";
+import { FileChip } from "./FileChip";
 import { MemoryUsed } from "./MemoryUsed";
 import { RateButtons } from "./RateButtons";
 
@@ -22,7 +23,16 @@ export function MessageView({
 }) {
   if (message.role === "user") {
     return (
-      <div className="animate-rise flex justify-end">
+      <div className="animate-rise flex flex-col items-end gap-1.5">
+        {message.files?.length ? (
+          <ul className="flex max-w-[85%] flex-wrap justify-end gap-1.5" aria-label="Attached files">
+            {message.files.map((f, i) => (
+              <li key={i} className="max-w-full">
+                <FileChip name={f.name} file={f} />
+              </li>
+            ))}
+          </ul>
+        ) : null}
         <div
           className="max-w-[85%] whitespace-pre-wrap rounded-theme rounded-br-md border-theme px-4 py-2.5 text-on-accent shadow-theme"
           style={{ background: "var(--user-bubble)" }}

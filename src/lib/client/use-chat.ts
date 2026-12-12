@@ -14,6 +14,7 @@ import { isAbortError } from "../providers/sse";
 import type { ChatMessage, ProviderConfig, ProviderId } from "../providers/types";
 import { buildConversation, buildSummaryRequest, EMPTY_MEMORY, mergeNotes, messagesToFold, parseSummary, type MemoryState } from "../memory/memory";
 import { addActivity, type ActivityEntry } from "../quota/dashboard";
+import { DEFAULT_FILE_QUESTION, fitFiles, type FileText } from "../files/files";
 import { addRuns, outcomeOf, pickWinner, rateRun, speedOf, topicOf, type RunRecord } from "../leaderboard/leaderboard";
 import { QuotaTracker } from "../quota/tracker";
 import { SpendTracker } from "../router/cost";
@@ -101,11 +102,12 @@ export function useChat() {
   const abortRef = useRef<AbortController | null>(null);
 
   /** Sends a question. With `compareWith` (2–3 free models), every one of them answers side by side. */
-  const send = useCallback(async (text: string, compareWith?: ModelRef[]) => {
-    const content = text.trim();
+  const send = useCallback(async (text: string, compareWith?: ModelRef[], files?: FileText[]) => {
+    const attached = files?.length ? fitFiles(files) : undefined;
+    const content = text.trim() || (attached ? DEFAULT_FILE_QUESTION : "");
     if (!content || abortRef.current) return;
 
-    const userMessage: UiMessage = { id: newId(), role: "user", content, createdAt: Date.now() };
+    const userMessage: UiMessage = { id: newId(), role: "user", content, createdAt: Date.now(), ...(attached ? { files: attached } : {}) };
     chatStore.set((prev) => [...prev, userMessage]);
     const history = chatStore.get();
 

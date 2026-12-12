@@ -12,6 +12,7 @@ import type { ProviderId } from "../providers/types";
 import { EMPTY_MEMORY, type MemoryState, type MemoryUse } from "../memory/memory";
 import type { ActivityEntry } from "../quota/dashboard";
 import type { RunRecord } from "../leaderboard/leaderboard";
+import type { FileText } from "../files/files";
 import type { AlertsSeen } from "../router/budget";
 import type { TrackerState } from "../quota/tracker";
 import type { SpendState } from "../router/cost";
@@ -24,14 +25,19 @@ export interface LocalStore<T> {
   getServerSnapshot(): T;
 }
 
+/** Fired when the browser's storage is full and a change couldn't be saved. */
+export const STORAGE_FULL_EVENT = "synqai:storage-full";
+
 export function createLocalStore<T>(key: string, fallback: T): LocalStore<T> {
   const listeners = new Set<() => void>();
   let cachedRaw: string | null | undefined;
   let cachedValue: T = fallback;
+  // If the browser's storage is full, the latest value is kept here for this visit.
+  let unsaved: string | null = null;
 
   // Must return the same object until the stored text changes (useSyncExternalStore rule).
   function get(): T {
-    const raw = localStorage.getItem(key);
+    const raw = unsaved ?? localStorage.getItem(key);
     if (raw !== cachedRaw) {
       cachedRaw = raw;
       try {
@@ -47,7 +53,15 @@ export function createLocalStore<T>(key: string, fallback: T): LocalStore<T> {
     get,
     set(value) {
       const next = typeof value === "function" ? (value as (prev: T) => T)(get()) : value;
-      localStorage.setItem(key, JSON.stringify(next));
+      const json = JSON.stringify(next);
+      try {
+        localStorage.setItem(key, json);
+        unsaved = null;
+      } catch {
+        // Storage full (big files in a long chat): keep working, but it won't survive a reload.
+        unsaved = json;
+        window.dispatchEvent(new Event(STORAGE_FULL_EVENT));
+      }
       listeners.forEach((l) => l());
     },
     subscribe(listener) {
@@ -127,6 +141,8 @@ export interface UiMessage {
   compare?: CompareAnswer[];
   /** Which compare answer the conversation continues with. */
   chosen?: number;
+  /** Files attached to a question: their text, read in the browser. */
+  files?: FileText[];
 }
 
 export const DEFAULT_SETTINGS: Settings = {
