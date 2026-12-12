@@ -175,6 +175,11 @@ export function LeaderboardView() {
               </ol>
             </>
           )}
+          {ranked.length >= 2 && ranked[0].score - ranked[1].score < 5 && (
+            <p className="mt-3 text-xs text-muted">
+              Close race: the top two are less than 5 points apart, which a few more votes can easily change.
+            </p>
+          )}
           {votes === 0 && ranked.length > 0 && (
             <p className="mt-3 text-xs text-muted">
               Tip: rate answers with 👍 or 👎 in the chat. Until you do, every model sits at 50% on votes and speed and reliability decide.
@@ -213,8 +218,8 @@ export function LeaderboardView() {
                 or no connection). Running out of free quota doesn&apos;t count against a model, and neither does a rejected key.
               </li>
               <li>
-                <strong className="text-text">Speed ({pct(WEIGHTS.speed)})</strong>: typical time until the first words, compared with the quickest
-                model in the table.
+                <strong className="text-text">Speed ({pct(WEIGHTS.speed)})</strong>: typical time until the first words. The quickest model in
+                the table gets full marks, and each second slower costs a fifth of them.
               </li>
               <li>The topic of each question (code, maths, writing or everyday) is a rough guess from its words.</li>
             </ul>

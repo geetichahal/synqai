@@ -25,7 +25,7 @@ import type {
 } from "../providers/types";
 import type { Availability, QuotaTracker } from "../quota/tracker";
 import { costUsd, type SpendTracker } from "./cost";
-import { estimateMessages, estimateTokens } from "./tokens";
+import { estimateMessages, estimateTokens, maxMessageTokens, maxTokens } from "./tokens";
 import { trimToFit } from "./trim";
 
 export interface ModelRef {
@@ -177,7 +177,8 @@ export async function* route(
     if (p.lane === "paid") {
       const pricing = catalog.find((c) => c.id === p.provider)?.pricing?.[p.model];
       if (!pricing) continue;
-      const maxUsd = costUsd(pricing, { inputTokens: p.inputEstimate, outputTokens: p.maxOutput });
+      // Worst case: the most tokens the prompt can be (not the estimate) and the longest reply allowed.
+      const maxUsd = costUsd(pricing, { inputTokens: maxMessageTokens(p.messages), outputTokens: p.maxOutput });
       const remainingUsd = paid.monthlyCapUsd - spend.spentThisMonth();
       // Worst case must fit under the cap, so the cap can never be exceeded.
       if (maxUsd > remainingUsd) {
@@ -231,7 +232,11 @@ export async function* route(
     }
 
     const usageEstimated = !usage;
-    const finalUsage = usage ?? { inputTokens: p.inputEstimate, outputTokens: estimateTokens(text) };
+    // Without counts from the provider, a paid reply is recorded at its upper bound, so spend is never under-counted.
+    const finalUsage = usage ?? {
+      inputTokens: p.lane === "paid" ? maxMessageTokens(p.messages) : p.inputEstimate,
+      outputTokens: p.lane === "paid" ? Math.min(p.maxOutput, maxTokens(text)) : estimateTokens(text),
+    };
     tracker.recordSuccess(p.provider, p.model, finalUsage);
     const cost = replyCostUsd(finalUsage);
     if (cost > 0) spend.add(cost);

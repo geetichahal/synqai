@@ -264,6 +264,25 @@ describe("paid lane", () => {
     expect(r.done).toMatchObject({ model: "claude-haiku-5-5" });
   });
 
+  it("judges the worst case by the prompt's bytes, not the estimate (emoji, Hindi, code)", async () => {
+    // ~60k bytes but only ~20k estimated tokens. On Opus ($4/M input) the bytes alone cost $0.24.
+    const emoji: ChatMessage[] = [{ role: "user", content: "🙂".repeat(15_000) }];
+    deps.spend.add(1.8); // $0.20 left: enough by the estimate (~$0.08 + output), not by the bytes
+    scripts = { anthropic: ok("Claude") };
+    const order = [{ provider: "anthropic" as const, model: "claude-opus-5-5" }];
+    const r = await run({ keys: { anthropic: "a" }, order, paid: { ...paidOn, approval: "auto" } }, emoji);
+    expect((r.error as NoModelAvailableError).reason).toBe("cap_reached");
+    expect(calls).toHaveLength(0);
+  });
+
+  it("records a paid reply at its upper bound when the provider sends no token counts", async () => {
+    scripts = { anthropic: okNoUsage("Claude answers") };
+    const order = [{ provider: "anthropic" as const, model: "claude-haiku-5-5" }];
+    const r = await run({ keys: { anthropic: "a" }, order, paid: { ...paidOn, approval: "auto" } });
+    // "Hi" is 2 bytes + 10 overhead; the reply is 14 bytes.
+    expect(r.done).toMatchObject({ usage: { inputTokens: 12, outputTokens: 14 }, usageEstimated: true });
+  });
+
   it("reports the cap when no paid model fits", async () => {
     deps.spend.add(2);
     scripts = { anthropic: ok("Claude") };

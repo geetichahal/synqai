@@ -157,6 +157,17 @@ The router runs **in the browser**, so keys, chats, quota and spend never leave 
 
 Midnight, Cloud and Pop are sets of CSS variables ([globals.css](src/app/globals.css)); components never use raw colours. A small script in `<head>` applies the saved theme (or the device's light/dark preference) before the first paint, so there is no flash of the wrong theme.
 
+## Evaluation
+
+[docs/EVALUATION.md](docs/EVALUATION.md) measures whether SynqAI keeps its promises. `npm run eval` runs the real router, quota tracker, spending cap, memory and the rest against simulated providers that enforce their own limits (sometimes stricter than SynqAI expects), fail now and then, and count tokens their own way. Every run gives the same numbers. `npm run eval:live` adds a short check with a real Gemini key.
+
+Highlights:
+
+- Over a heavy 1,450-question study day, one free key answers 68% of questions; SynqAI answers all of them, meeting 1 refused request where switching only after errors meets 1,187.
+- Every answer got the conversation intact, including 200 streams broken halfway.
+- The spending cap held in 500 random months with code, Hindi and emoji prompts. The first run found it *could* be passed by a few cents; the fix uses a hard upper bound on prompt tokens.
+- Memory sends 64% fewer tokens over a 40-turn chat.
+
 ## Run locally
 
 ```bash

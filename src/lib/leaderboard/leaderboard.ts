@@ -129,6 +129,8 @@ export interface Row extends ModelRef {
 export type RankBy = "score" | "satisfaction" | "reliability" | "speed";
 
 export const WEIGHTS = { satisfaction: 0.5, reliability: 0.3, speed: 0.2 } as const;
+/** Each this-many ms slower than the quickest model to start answering costs all the speed points. */
+export const SPEED_SCALE_MS = 5000;
 
 export function median(values: number[]): number | undefined {
   if (values.length === 0) return undefined;
@@ -182,10 +184,14 @@ export function buildLeaderboard(log: RunRecord[], filter: Filter = {}, by: Rank
     };
   });
 
-  // Speed is relative: the quickest ranked model to start answering scores 1.
-  const fastest = Math.min(...rows.filter((r) => r.ranked && r.medianFirstTokenMs).map((r) => r.medianFirstTokenMs!));
+  // Speed is relative to the quickest ranked model, which scores 1; each second slower costs a fifth.
+  // (A ratio was too harsh: 0.9 s vs 0.4 s lost more points than a clearly better approval rate won.)
+  const fastest = Math.min(...rows.filter((r) => r.ranked && r.medianFirstTokenMs !== undefined).map((r) => r.medianFirstTokenMs!));
   for (const r of rows) {
-    r.speed = r.medianFirstTokenMs && Number.isFinite(fastest) ? Math.min(1, fastest / r.medianFirstTokenMs) : 0.5;
+    r.speed =
+      r.medianFirstTokenMs !== undefined && Number.isFinite(fastest)
+        ? Math.min(1, Math.max(0, 1 - (r.medianFirstTokenMs - fastest) / SPEED_SCALE_MS))
+        : 0.5;
     r.score = Math.round(100 * (WEIGHTS.satisfaction * r.satisfaction + WEIGHTS.reliability * r.reliability + WEIGHTS.speed * r.speed));
   }
 

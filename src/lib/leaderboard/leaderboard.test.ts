@@ -91,7 +91,7 @@ describe("buildLeaderboard", () => {
     expect(good.up).toBe(4);
     expect(good.satisfaction).toBeCloseTo(5 / 6);
     expect(good.speed).toBe(1);
-    expect(rows[1].speed).toBe(0.25);
+    expect(rows[1].speed).toBeCloseTo(0.76); // 1.2 s slower: 1 - 1200 / 5000
     expect(rows[2].failed).toBe(1);
     expect(rows[2].reliability).toBeCloseTo(5 / 7); // (4 + 1) / (4 + 1 + 2)
   });

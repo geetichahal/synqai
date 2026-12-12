@@ -1,0 +1,47 @@
+{
+  "date": "2026-12-12",
+  "model": "gemini-3.5-flash-lite",
+  "questions": [
+    {
+      "ok": true,
+      "firstTokenMs": 911,
+      "totalMs": 1016
+    },
+    {
+      "ok": true,
+      "firstTokenMs": 702,
+      "totalMs": 1278
+    },
+    {
+      "ok": true,
+      "firstTokenMs": 448,
+      "totalMs": 1020
+    },
+    {
+      "ok": true,
+      "firstTokenMs": 455,
+      "totalMs": 572
+    },
+    {
+      "ok": true,
+      "firstTokenMs": 359,
+      "totalMs": 694
+    }
+  ],
+  "switchAfterBadKey": {
+    "ok": true,
+    "reason": "Groq: API key was rejected, then Gemini answered"
+  },
+  "fileAnswer": {
+    "ok": true,
+    "answer": "Your DBMS end-semester exam is in hall B-204."
+  },
+  "summary": {
+    "ok": true,
+    "facts": 2
+  },
+  "improver": {
+    "ok": true,
+    "rewrite": "Could you explain database normalization, specifically the standard normal forms (1NF, 2NF, 3NF, and BCNF)? Please explain it at a student level with simple examples for [your course or database topic]."
+  }
+}

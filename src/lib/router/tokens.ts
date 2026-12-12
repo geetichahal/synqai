@@ -25,3 +25,22 @@ export function estimateTokens(text: string): number {
 export function estimateMessages(messages: ChatMessage[]): number {
   return messages.reduce((n, m) => n + estimateTokens(m.content) + MESSAGE_OVERHEAD, 0);
 }
+
+/** Generous per-message allowance for role markers and formatting, for the upper bound. */
+export const MAX_MESSAGE_OVERHEAD = 10;
+
+const utf8 = new TextEncoder();
+
+/**
+ * The most tokens a text can possibly be: its size in UTF-8 bytes. The
+ * paid providers' tokenizers (byte-level BPE) never make a token smaller
+ * than one byte. The estimate above can be 2–3× too low for code, hex
+ * strings, Hindi or emoji; this can't, so the spending cap uses it.
+ */
+export function maxTokens(text: string): number {
+  return utf8.encode(text).length;
+}
+
+export function maxMessageTokens(messages: ChatMessage[]): number {
+  return messages.reduce((n, m) => n + maxTokens(m.content) + MAX_MESSAGE_OVERHEAD, 0);
+}
