@@ -6,6 +6,7 @@ import { useCatalog, useUnavailable } from "@/lib/client/actions";
 import { formatUsd, modelLabel } from "@/lib/client/labels";
 import {
   memoryStore,
+  runsStore,
   chatStore,
   checksStore,
   keysStore,
@@ -349,6 +350,9 @@ function DataSection() {
         </button>
         <button type="button" className={buttonSecondary} onClick={() => act("Reset usage counters", () => quotaStore.set(null))}>
           Reset usage counters
+        </button>
+        <button type="button" className={buttonSecondary} onClick={() => act("Clear the leaderboard", () => runsStore.set([]))}>
+          Clear leaderboard
         </button>
         <button
           type="button"

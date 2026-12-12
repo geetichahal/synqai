@@ -25,7 +25,7 @@ const SUGGESTIONS = [
 export function ChatApp() {
   const messages = useStore(chatStore);
   const keys = useStore(keysStore);
-  const { live, pendingPaid, send, stop, choose, clear, busy } = useChat();
+  const { live, pendingPaid, send, stop, choose, rate, clear, busy } = useChat();
   const compareMode = useCompare();
   // In compare mode every question goes to the picked models at once.
   const ask = (text: string) => send(text, compareMode.on && compareMode.picks.length >= 2 ? compareMode.picks : undefined);
@@ -75,7 +75,7 @@ export function ChatApp() {
         ) : (
           <div className="space-y-7">
             {all.map((m) => (
-              <MessageView key={m.id} message={m} now={now} onChoose={(i) => choose(m.id, i)} />
+              <MessageView key={m.id} message={m} now={now} onChoose={(i) => choose(m.id, i)} onRate={(i, v) => rate(m.id, i, v)} />
             ))}
           </div>
         )}

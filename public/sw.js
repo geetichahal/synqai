@@ -7,8 +7,8 @@
  * What it never touches: /api/ (the relay). Keys and messages pass straight to
  * the network and are never stored here.
  */
-const CACHE = "synqai-v2";
-const PAGES = ["/", "/chat", "/setup", "/settings", "/dashboard", "/memory", "/privacy"];
+const CACHE = "synqai-v3";
+const PAGES = ["/", "/chat", "/setup", "/settings", "/dashboard", "/memory", "/leaderboard", "/privacy"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

@@ -11,6 +11,7 @@ import type { LimitOverrides } from "../providers/overrides";
 import type { ProviderId } from "../providers/types";
 import { EMPTY_MEMORY, type MemoryState, type MemoryUse } from "../memory/memory";
 import type { ActivityEntry } from "../quota/dashboard";
+import type { RunRecord } from "../leaderboard/leaderboard";
 import type { AlertsSeen } from "../router/budget";
 import type { TrackerState } from "../quota/tracker";
 import type { SpendState } from "../router/cost";
@@ -99,6 +100,8 @@ export interface ReplyMeta {
   remembering?: boolean;
   error?: string;
   retryAt?: number;
+  /** The student's 👍 / 👎 on this answer. */
+  rating?: 1 | -1;
 }
 
 /** One model's answer in a compare reply. */
@@ -111,6 +114,7 @@ export interface CompareAnswer extends ModelRef {
   usageEstimated?: boolean;
   /** How long the full answer took. */
   ms?: number;
+  rating?: 1 | -1;
 }
 
 export interface UiMessage {
@@ -150,3 +154,5 @@ export const activityStore = createLocalStore<ActivityEntry[]>("synqai:activity"
 export const memoryStore = createLocalStore<MemoryState>("synqai:memory", EMPTY_MEMORY);
 /** Budget alerts the student closed this month (each shows once). */
 export const budgetAlertsStore = createLocalStore<AlertsSeen | null>("synqai:budget-alerts", null);
+/** One record per answer, for the model leaderboard (see lib/leaderboard). */
+export const runsStore = createLocalStore<RunRecord[]>("synqai:runs", []);

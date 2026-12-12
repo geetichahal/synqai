@@ -11,7 +11,7 @@
  * pass that check together and go over it.
  */
 import { CATALOG } from "../providers/catalog";
-import { ProviderError } from "../providers/errors";
+import { ProviderError, type ProviderErrorKind } from "../providers/errors";
 import type { ChatMessage, ProviderConfig, ProviderId } from "../providers/types";
 import type { QuotaTracker } from "../quota/tracker";
 import { describeError, NoModelAvailableError, route, type ModelRef, type RouteOptions, type RouterDeps, type RouterEvent } from "./router";
@@ -19,7 +19,7 @@ import { describeError, NoModelAvailableError, route, type ModelRef, type RouteO
 export const MIN_COMPARE = 2;
 export const MAX_COMPARE = 3;
 
-export type CompareEvent = { index: number } & (RouterEvent | { type: "error"; message: string; retryAt?: number });
+export type CompareEvent = { index: number } & (RouterEvent | { type: "error"; message: string; retryAt?: number; kind?: ProviderErrorKind });
 
 const refKey = (r: ModelRef) => `${r.provider}/${r.model}`;
 
@@ -100,7 +100,7 @@ export async function* compare(
       } catch (e) {
         if (options.signal?.aborted) abort ??= e;
         else if (e instanceof NoModelAvailableError) push({ index, type: "error", message: e.message, retryAt: e.retryAt });
-        else if (e instanceof ProviderError) push({ index, type: "error", message: describeError(e) });
+        else if (e instanceof ProviderError) push({ index, type: "error", message: describeError(e), kind: e.kind });
         else push({ index, type: "error", message: "Something went wrong with this model." });
       } finally {
         running -= 1;

@@ -7,20 +7,21 @@
  */
 import { useCallback, useRef, useState } from "react";
 import { CATALOG } from "../providers/catalog";
-import { ProviderError } from "../providers/errors";
+import { ProviderError, type ProviderErrorKind } from "../providers/errors";
 import { createAdapter } from "../providers/index";
 import { applyLimitOverrides, unavailableModels } from "../providers/overrides";
 import { isAbortError } from "../providers/sse";
-import type { ChatMessage, ProviderConfig } from "../providers/types";
+import type { ChatMessage, ProviderConfig, ProviderId } from "../providers/types";
 import { buildConversation, buildSummaryRequest, EMPTY_MEMORY, mergeNotes, messagesToFold, parseSummary, type MemoryState } from "../memory/memory";
 import { addActivity, type ActivityEntry } from "../quota/dashboard";
+import { addRuns, outcomeOf, pickWinner, rateRun, speedOf, topicOf, type RunRecord } from "../leaderboard/leaderboard";
 import { QuotaTracker } from "../quota/tracker";
 import { SpendTracker } from "../router/cost";
 import { completeOrder } from "../router/order";
 import { compare } from "../router/compare";
 import { NoModelAvailableError, route, type ModelRef, type PaidOffer } from "../router/router";
 import { relayFetch } from "../relay";
-import { activityStore, chatStore, memoryStore, checksStore, keysStore, limitsStore, quotaStore, settingsStore, spendStore, type UiMessage } from "./store";
+import { activityStore, chatStore, runsStore, memoryStore, checksStore, keysStore, limitsStore, quotaStore, settingsStore, spendStore, type UiMessage } from "./store";
 
 export const SYSTEM_PROMPT =
   "You are SynqAI, a helpful study assistant for students. Answer clearly and accurately. Use Markdown for structure and code.";
@@ -131,6 +132,17 @@ export function useChat() {
     const spend = new SpendTracker({ state: spendStore.get() ?? undefined });
     const settings = settingsStore.get();
     const activity: ActivityEntry[] = [];
+    // For the leaderboard: one record per answer or failure.
+    const runs: RunRecord[] = [];
+    const topic = topicOf(content);
+    const failed = (provider: ProviderId, model: string, kind: ProviderErrorKind, round?: string) => {
+      const outcome = outcomeOf(kind);
+      if (outcome) runs.push({ id: `${reply.id}:x${runs.length}`, t: Date.now(), provider, model, topic, outcome, ...(round ? { round } : {}) });
+    };
+    let attemptStart = started;
+    let firstAt: number | undefined;
+    const startByIndex: (number | undefined)[] = [];
+    const firstAtByIndex: (number | undefined)[] = [];
 
     try {
       if (messagesToFold(finishedMessages(history), memoryStore.get())) {
@@ -157,9 +169,24 @@ export function useChat() {
           { tracker, spend, catalog, createAdapter: (id) => createAdapter(id, relayFetch) },
         )) {
           const i = event.index;
-          if (event.type === "text") setAnswer(i, (a) => ({ ...a, content: a.content + event.text }));
-          else if (event.type === "error") setAnswer(i, (a) => ({ ...a, status: "error", error: event.message, retryAt: event.retryAt }));
-          else if (event.type === "done") {
+          if (event.type === "attempt") startByIndex[i] = Date.now();
+          else if (event.type === "text") {
+            firstAtByIndex[i] ??= Date.now();
+            setAnswer(i, (a) => ({ ...a, content: a.content + event.text }));
+          } else if (event.type === "error") {
+            if (event.kind) failed(compareWith[i].provider, compareWith[i].model, event.kind, reply.id);
+            setAnswer(i, (a) => ({ ...a, status: "error", error: event.message, retryAt: event.retryAt }));
+          } else if (event.type === "done") {
+            runs.push({
+              id: `${reply.id}:${i}`,
+              t: Date.now(),
+              provider: event.provider,
+              model: event.model,
+              topic,
+              outcome: "answered",
+              round: reply.id,
+              ...speedOf({ start: startByIndex[i] ?? started, first: firstAtByIndex[i], end: Date.now(), outputTokens: event.usage.outputTokens }),
+            });
             finishOrder.push(i);
             setAnswer(i, (a) => ({ ...a, status: "done", usage: event.usage, usageEstimated: event.usageEstimated, ms: Date.now() - started }));
             activity.push({
@@ -191,14 +218,18 @@ export function useChat() {
         },
       )) {
         if (event.type === "attempt") {
+          attemptStart = Date.now();
+          firstAt = undefined;
           update((r) => ({
             ...r,
             meta: { ...r.meta!, provider: event.provider, model: event.model, lane: event.lane, droppedMessages: event.droppedMessages },
           }));
         } else if (event.type === "text") {
+          firstAt ??= Date.now();
           update((r) => ({ ...r, content: r.content + event.text }));
         } else if (event.type === "fallback") {
           activity.push({ t: Date.now(), provider: event.provider, model: event.model, outcome: "switched", reason: event.reason });
+          failed(event.provider, event.model, event.kind);
           update((r) => ({
             ...r,
             content: event.discardText ? "" : r.content,
@@ -212,6 +243,15 @@ export function useChat() {
             outcome: "answered",
             tokens: event.usage.inputTokens + event.usage.outputTokens,
             costUsd: event.costUsd,
+          });
+          runs.push({
+            id: reply.id,
+            t: Date.now(),
+            provider: event.provider,
+            model: event.model,
+            topic,
+            outcome: "answered",
+            ...speedOf({ start: attemptStart, first: firstAt, end: Date.now(), outputTokens: event.usage.outputTokens }),
           });
           update((r) => ({
             ...r,
@@ -230,6 +270,8 @@ export function useChat() {
         const message =
           e instanceof NoModelAvailableError || e instanceof ProviderError ? e.message : "Something went wrong. Please try again.";
         const retryAt = e instanceof NoModelAvailableError ? e.retryAt : undefined;
+        // A locked model's failure isn't a fallback event, so record it here.
+        if (e instanceof ProviderError && reply.meta?.provider && reply.meta.model) failed(reply.meta.provider, reply.meta.model, e.kind);
         update((r) => ({ ...r, meta: { ...r.meta!, status: "error", error: message, retryAt } }));
         if (!(e instanceof NoModelAvailableError || e instanceof ProviderError)) console.error(e);
       }
@@ -252,6 +294,7 @@ export function useChat() {
       setPendingPaid(null);
       quotaStore.set(tracker.getState());
       spendStore.set(spend.getState());
+      if (runs.length > 0) runsStore.set((log) => addRuns(log, runs));
       if (activity.length > 0) activityStore.set((log) => activity.reduce((acc, e) => addActivity(acc, e), log));
       chatStore.set((prev) => [...prev, reply]);
       setLive(null);
@@ -262,12 +305,30 @@ export function useChat() {
 
   /** "Continue with this one": later questions build on the chosen compare answer. */
   const choose = useCallback((messageId: string, index: number) => {
+    // Choosing on purpose is a vote for that answer on the leaderboard.
+    runsStore.set((log) => pickWinner(log, messageId, `${messageId}:${index}`));
     chatStore.set((prev) =>
       prev.map((m) =>
         m.id === messageId && m.compare?.[index]?.status === "done"
           ? { ...m, chosen: index, content: m.compare[index].content, meta: { ...m.meta!, status: "done", error: undefined } }
           : m,
       ),
+    );
+  }, []);
+
+  /** 👍 / 👎 on an answer (index: which compare answer). The same vote again removes it. */
+  const rate = useCallback((messageId: string, index: number | undefined, value: 1 | -1) => {
+    const message = chatStore.get().find((m) => m.id === messageId);
+    if (!message) return;
+    const current = index === undefined ? message.meta?.rating : message.compare?.[index]?.rating;
+    const next = current === value ? undefined : value;
+    runsStore.set((log) => rateRun(log, index === undefined ? messageId : `${messageId}:${index}`, next));
+    chatStore.set((prev) =>
+      prev.map((m) => {
+        if (m.id !== messageId) return m;
+        if (index === undefined) return { ...m, meta: { ...m.meta!, rating: next } };
+        return { ...m, compare: m.compare!.map((a, k) => (k === index ? { ...a, rating: next } : a)) };
+      }),
     );
   }, []);
 
@@ -278,5 +339,5 @@ export function useChat() {
     memoryStore.set((m) => ({ ...m, summary: null }));
   }, []);
 
-  return { live, pendingPaid, send, stop, choose, clear, busy: live !== null };
+  return { live, pendingPaid, send, stop, choose, rate, clear, busy: live !== null };
 }

@@ -5,9 +5,21 @@ import type { UiMessage } from "@/lib/client/store";
 import { CompareView } from "./CompareView";
 import { Markdown } from "./Markdown";
 import { MemoryUsed } from "./MemoryUsed";
+import { RateButtons } from "./RateButtons";
 
 
-export function MessageView({ message, now, onChoose }: { message: UiMessage; now: number; onChoose: (index: number) => void }) {
+export function MessageView({
+  message,
+  now,
+  onChoose,
+  onRate,
+}: {
+  message: UiMessage;
+  now: number;
+  onChoose: (index: number) => void;
+  /** index: which compare answer; undefined for a normal reply. */
+  onRate: (index: number | undefined, value: 1 | -1) => void;
+}) {
   if (message.role === "user") {
     return (
       <div className="animate-rise flex justify-end">
@@ -21,7 +33,7 @@ export function MessageView({ message, now, onChoose }: { message: UiMessage; no
     );
   }
 
-  if (message.compare) return <CompareView message={message} now={now} onChoose={onChoose} />;
+  if (message.compare) return <CompareView message={message} now={now} onChoose={onChoose} onRate={onRate} />;
 
   const meta = message.meta!;
   const streaming = meta.status === "streaming";
@@ -76,6 +88,11 @@ export function MessageView({ message, now, onChoose }: { message: UiMessage; no
         {message.content && <Markdown text={message.content} streaming={streaming} />}
         {streaming && !message.content && <p className="caret text-muted" aria-label="Writing" />}
 
+        {meta.status === "done" && meta.provider && meta.model && message.content && (
+          <div className="-ml-1.5 mt-1">
+            <RateButtons rating={meta.rating} model={modelLabel(meta.provider, meta.model)} onRate={(v) => onRate(undefined, v)} />
+          </div>
+        )}
         {meta.status === "stopped" && <p className="mt-2 text-xs text-muted">Stopped.</p>}
         {meta.status === "error" && (
           <div role="alert" className="mt-2 rounded-theme border-theme bg-surface px-4 py-3 text-sm">

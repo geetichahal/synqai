@@ -10,6 +10,20 @@ const LINKS = [
     icon: <path d="M4 16V9M8 16V5M12 16v-5M16 16V7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />,
   },
   {
+    href: "/leaderboard",
+    label: "Model leaderboard",
+    icon: (
+      <path
+        d="M6.5 3.5h7v4a3.5 3.5 0 01-7 0v-4zM6.5 5H4v1a2.5 2.5 0 002.6 2.5M13.5 5H16v1a2.5 2.5 0 01-2.6 2.5M10 11v3M7 16.5h6M8 14h4"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    ),
+  },
+  {
     href: "/memory",
     label: "Memory",
     icon: (

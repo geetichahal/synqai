@@ -16,6 +16,7 @@ SynqAI is a chat app for students who don't want to pay for AI. You add your own
 - **Optional paid lane**: OpenAI and Claude keys are used only as a last resort, under a monthly spending cap you set
 - **Budget alerts**: a warning when paid spend nears your cap (at 50, 70, 80 or 90%, your choice), and before any paid reply that would push you past it
 - **Quota dashboard**: what's left on each provider, and paid spend so far
+- **Model leaderboard**: which models work best for *you*, from your own votes, compare picks, failures and speed, overall and for code, maths, writing and everyday questions
 - **Guided setup**: steps for each provider, a *Test key* button, and a warning when a key looks like it belongs to a different provider
 - **Maths**: formulas render properly (KaTeX), whichever style the model writes them in
 - **Three themes**: Midnight, Cloud and Pop
@@ -98,6 +99,18 @@ The paid lane already refuses any reply whose worst-case cost would go over the 
 - **Settings and dashboard.** The spend bar changes colour at the warning level and marks where it is; the dashboard's spend tile shows "▲ 85% of cap" or "■ Cap reached".
 
 Alerts use the same spend record as the cap, so they're counted in this browser like everything else.
+
+### Model leaderboard
+
+Public leaderboards rank models on benchmarks; this one ranks them on the student's own chats. Every answer leaves a small record ([src/lib/leaderboard/leaderboard.ts](src/lib/leaderboard/leaderboard.ts)): which model, a rough topic guessed from the question's words (code, maths, writing or everyday), time to the first words, writing speed, and whether it failed. The question and answer text are never stored there.
+
+The score (0–100) adds up three things:
+
+- **Your votes, 50%.** 👍/👎 on any answer, plus compare mode: choosing an answer yourself is a win for it and a loss for the others (the automatic "fastest first" choice isn't a vote). Votes are smoothed so a model starts at 50% and one vote can't decide everything.
+- **Reliability, 30%.** Answers out of answers plus provider failures. Running out of free quota, a rejected key or a too-long chat aren't held against the model.
+- **Speed, 20%.** Typical time to the first words, compared with the quickest model in the table.
+
+A model needs 3 answers before it gets a rank. The `/leaderboard` page filters by topic and period, can rank by any single measure, shows the best model for each topic, and has **Try it first** to move a model to the front of Auto mode.
 
 ### Compare mode
 

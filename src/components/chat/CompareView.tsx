@@ -8,10 +8,21 @@ import { formatWait, modelLabel, providerName } from "@/lib/client/labels";
 import type { CompareAnswer, UiMessage } from "@/lib/client/store";
 import { Markdown } from "./Markdown";
 import { MemoryUsed } from "./MemoryUsed";
+import { RateButtons } from "./RateButtons";
 
 const COLS = { 2: "md:grid-cols-2", 3: "md:grid-cols-3" } as const;
 
-export function CompareView({ message, now, onChoose }: { message: UiMessage; now: number; onChoose: (index: number) => void }) {
+export function CompareView({
+  message,
+  now,
+  onChoose,
+  onRate,
+}: {
+  message: UiMessage;
+  now: number;
+  onChoose: (index: number) => void;
+  onRate: (index: number, value: 1 | -1) => void;
+}) {
   const answers = message.compare!;
   const [tab, setTab] = useState<number | null>(null);
   const shown = tab ?? message.chosen ?? 0;
@@ -56,6 +67,7 @@ export function CompareView({ message, now, onChoose }: { message: UiMessage; no
             chosen={message.chosen === i}
             canChoose={!streaming && a.status === "done" && message.chosen !== i}
             onChoose={() => onChoose(i)}
+            onRate={streaming ? undefined : (v) => onRate(i, v)}
             className={i === shown ? "" : "hidden md:flex"}
           />
         ))}
@@ -70,6 +82,7 @@ function AnswerCard({
   chosen,
   canChoose,
   onChoose,
+  onRate,
   className,
 }: {
   answer: CompareAnswer;
@@ -77,6 +90,7 @@ function AnswerCard({
   chosen: boolean;
   canChoose: boolean;
   onChoose: () => void;
+  onRate?: (value: 1 | -1) => void;
   className: string;
 }) {
   const tokens = a.usage ? a.usage.inputTokens + a.usage.outputTokens : undefined;
@@ -116,6 +130,9 @@ function AnswerCard({
               · {a.usageEstimated ? "~" : ""}
               {tokens.toLocaleString()} tokens
             </span>
+          )}
+          {onRate && a.status === "done" && (
+            <RateButtons rating={a.rating} model={modelLabel(a.provider, a.model)} onRate={onRate} />
           )}
           {canChoose && (
             <button

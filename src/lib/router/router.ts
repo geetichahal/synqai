@@ -12,7 +12,7 @@
  * are passed to the caller instead of switching.
  */
 import { CATALOG } from "../providers/catalog";
-import { ProviderError } from "../providers/errors";
+import { ProviderError, type ProviderErrorKind } from "../providers/errors";
 import { createAdapter as defaultCreateAdapter } from "../providers/index";
 import { isAbortError } from "../providers/sse";
 import type {
@@ -77,7 +77,7 @@ export type RouterEvent =
   | { type: "attempt"; provider: ProviderId; model: string; lane: Lane; droppedMessages: number }
   | { type: "text"; text: string }
   /** The attempt failed and the router is moving on. If discardText, clear the partial reply. */
-  | { type: "fallback"; provider: ProviderId; model: string; reason: string; discardText: boolean }
+  | { type: "fallback"; provider: ProviderId; model: string; reason: string; kind: ProviderErrorKind; discardText: boolean }
   | {
       type: "done";
       provider: ProviderId;
@@ -226,7 +226,7 @@ export async function* route(
       tracker.recordError(p.provider, p.model, e);
       lastError = e;
       if (mode.type === "locked") throw e;
-      yield { type: "fallback", provider: p.provider, model: p.model, reason: describeError(e), discardText: text.length > 0 };
+      yield { type: "fallback", provider: p.provider, model: p.model, reason: describeError(e), kind: e.kind, discardText: text.length > 0 };
       continue;
     }
 
