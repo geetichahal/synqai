@@ -15,6 +15,7 @@ const STORED: [string, string][] = [
   ["Activity", "The last 200 answers and switches, for the quota page."],
   ["Paid spend", "How much the paid lane has spent this month."],
   ["Settings", "Model order, limits you edited, paid-lane settings and your theme."],
+  ["Account", "If you sign up: your first name (optional), a random salt and a check value used to tell a right password from a wrong one. Never your password."],
 ];
 
 export default function PrivacyPage() {
@@ -25,8 +26,8 @@ export default function PrivacyPage() {
         <p className="text-sm font-semibold text-accent">Privacy</p>
         <h1 className="mt-1 font-display text-4xl font-bold tracking-tight">Your keys and chats stay with you</h1>
         <p className="mt-4 text-lg text-muted">
-          SynqAI has no accounts and no database. Everything personal is saved in your own browser, and the AI providers you choose answer your
-          messages.
+          SynqAI has no server accounts and no database. Everything personal is saved in your own browser, locked with your password if you
+          set one, and the AI providers you choose answer your messages. Nobody else who visits the site can see your chats.
         </p>
 
         <H2>What is saved, and where</H2>
@@ -44,9 +45,33 @@ export default function PrivacyPage() {
           <Link href="/settings#data" className="underline underline-offset-4 hover:text-text">
             Settings → Data
           </Link>
-          , or by clearing this site&apos;s data in your browser. Anyone who uses this browser profile can open the app and see it, so don&apos;t use a
-          shared computer for your keys.
+          , or by clearing this site&apos;s data in your browser. Without a password, anyone who uses this browser profile can open the app and
+          see it. With one, it&apos;s encrypted (everything above except your theme and first name).
         </p>
+
+        <H2 id="account">Your account and password</H2>
+        <ul className="list-disc space-y-2 pl-5 text-muted">
+          <li>
+            Signing up creates a password lock <strong className="text-text">on this device only</strong>. There&apos;s no email and nothing is sent
+            to a server, so the account doesn&apos;t sync: on another device, you sign up there.
+          </li>
+          <li>
+            Your password is turned into an encryption key in your browser (PBKDF2 with 600,000 rounds of SHA-256). Your keys, chats, memory, usage
+            and settings are encrypted with it (AES-256-GCM) before they&apos;re saved. The password itself is never stored or sent anywhere.
+          </li>
+          <li>
+            SynqAI locks itself after 30 minutes without use, or when you press the lock button. If you tick &ldquo;keep me logged in&rdquo;, the
+            key is kept in this browser (it can&apos;t be copied out) for up to 7 days, so don&apos;t tick it on a shared computer.
+          </li>
+          <li>
+            Because nobody else has your password, nobody can reset it, including us. If you forget it, you can erase SynqAI&apos;s data on this
+            device and start again.
+          </li>
+          <li>
+            The lock protects your data on this device. Once you send a message, it goes to the AI provider as described below, the same as
+            without a password.
+          </li>
+        </ul>
 
         <H2>How a message travels</H2>
         <ol className="list-decimal space-y-2 pl-5 text-muted">
@@ -103,6 +128,10 @@ export default function PrivacyPage() {
   );
 }
 
-function H2({ children }: { children: React.ReactNode }) {
-  return <h2 className="mb-3 mt-10 font-display text-2xl font-bold">{children}</h2>;
+function H2({ children, id }: { children: React.ReactNode; id?: string }) {
+  return (
+    <h2 id={id} className="mb-3 mt-10 scroll-mt-24 font-display text-2xl font-bold">
+      {children}
+    </h2>
+  );
 }

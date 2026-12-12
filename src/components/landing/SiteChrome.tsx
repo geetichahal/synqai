@@ -26,11 +26,14 @@ export function SiteHeader() {
         </nav>
         <div className="flex-1" />
         <ThemeSwitcher />
+        <Link href="/login" className="shrink-0 rounded-full px-2 py-1.5 text-sm font-medium text-muted transition hover:text-text">
+          Log in
+        </Link>
         <Link
-          href="/chat"
+          href="/signup"
           className="shrink-0 rounded-full border-theme bg-accent px-3.5 py-1.5 text-sm font-semibold text-on-accent shadow-glow transition hover:brightness-110"
         >
-          Open app
+          Sign up
         </Link>
       </div>
     </header>
@@ -46,6 +49,9 @@ export function SiteFooter() {
         </div>
         <p className="sm:ml-4">Your keys and chats stay in your browser.</p>
         <nav className="flex gap-5 sm:ml-auto">
+          <Link href="/signup" className="hover:text-text">
+            Sign up
+          </Link>
           <Link href="/setup" className="hover:text-text">
             Add keys
           </Link>

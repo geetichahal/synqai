@@ -2,6 +2,7 @@
 /** Icon links to the dashboard and settings, shared by every page header. */
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { lock, reloadTo, useVault } from "@/lib/client/vault";
 
 const LINKS = [
   {
@@ -53,6 +54,7 @@ const LINKS = [
 
 export function NavLinks() {
   const path = usePathname();
+  const { status } = useVault();
   return (
     <nav className="flex items-center">
       {LINKS.map((l) => {
@@ -72,6 +74,23 @@ export function NavLinks() {
           </Link>
         );
       })}
+      {status === "open" && (
+        <button
+          type="button"
+          aria-label="Lock SynqAI"
+          title="Lock SynqAI"
+          onClick={async () => {
+            await lock();
+            reloadTo(`/login?next=${encodeURIComponent(path)}`);
+          }}
+          className="rounded-full p-2 text-muted transition hover:bg-surface-2 hover:text-text"
+        >
+          <svg viewBox="0 0 20 20" className="size-5" aria-hidden="true">
+            <path d="M6.5 9V6.5a3.5 3.5 0 017 0V9" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+            <rect x="4.5" y="9" width="11" height="8" rx="2" fill="none" stroke="currentColor" strokeWidth="1.8" />
+          </svg>
+        </button>
+      )}
     </nav>
   );
 }

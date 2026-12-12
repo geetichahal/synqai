@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useState } from "react";
 import { KeyCard } from "@/components/setup/KeyCard";
 import { Badge, buttonSecondary, inputClass, PageShell, Toggle } from "@/components/ui";
@@ -17,6 +18,8 @@ import {
   useStore,
 } from "@/lib/client/store";
 import { useNow } from "@/lib/client/use-now";
+import { changePassword, eraseEverything, lock, reloadTo, useVault } from "@/lib/client/vault";
+import { passwordProblem } from "@/lib/client/vault-crypto";
 import { CATALOG } from "@/lib/providers/catalog";
 import { limitKey } from "@/lib/providers/overrides";
 import type { ProviderConfig, QuotaLimits } from "@/lib/providers/types";
@@ -25,6 +28,7 @@ import { SpendTracker } from "@/lib/router/cost";
 import { completeOrder, moveModel } from "@/lib/router/order";
 
 const SECTIONS = [
+  ["account", "Account"],
   ["keys", "API keys"],
   ["models", "Models"],
   ["limits", "Free limits"],
@@ -44,6 +48,7 @@ export function SettingsView() {
         ))}
       </nav>
       <div className="mt-10 space-y-14">
+        <AccountSection />
         <KeysSection />
         <ModelsSection />
         <LimitsSection />
@@ -330,6 +335,112 @@ function PaidSection() {
   );
 }
 
+function AccountSection() {
+  const { status, name, stay } = useVault();
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  if (status !== "open") {
+    return (
+      <Section id="account" title="Account" intro="Your account is a password lock on this device. Nothing is sent to a server.">
+        <p className="text-sm text-muted">
+          No password yet: anyone who uses this browser can open your chats and keys.
+        </p>
+        <Link href="/signup?next=/settings" className={`${buttonSecondary} mt-3 inline-block`}>
+          Add a password →
+        </Link>
+      </Section>
+    );
+  }
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const problem = passwordProblem(next, confirm);
+    if (problem) return setMsg({ ok: false, text: problem });
+    setBusy(true);
+    setMsg(null);
+    try {
+      const ok = await changePassword(current, next);
+      setMsg(ok ? { ok: true, text: "Password changed. Everything is now encrypted with the new one." } : { ok: false, text: "Your current password isn't right." });
+      if (ok) {
+        setCurrent("");
+        setNext("");
+        setConfirm("");
+      }
+    } catch {
+      setMsg({ ok: false, text: "Couldn't change the password. Nothing was changed." });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Section id="account" title="Account" intro="A password lock on this device. Your data is encrypted with it; nothing is sent to a server.">
+      <div className="flex flex-wrap items-center gap-3">
+        <p className="text-sm">
+          Logged in{name ? ` as ${name}` : ""}.{" "}
+          <span className="text-muted">
+            {stay === "remember" ? "Kept logged in for up to 7 days." : "Locks after 30 minutes without use."}
+          </span>
+        </p>
+        <button
+          type="button"
+          className={buttonSecondary}
+          onClick={async () => {
+            await lock();
+            reloadTo("/login?next=/settings");
+          }}
+        >
+          Lock now
+        </button>
+      </div>
+
+      <form onSubmit={submit} className="mt-6 grid max-w-md gap-3" noValidate>
+        <h3 className="font-semibold">Change password</h3>
+        <label className="text-sm">
+          Current password
+          <input type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} className={`${inputClass} mt-1`} />
+        </label>
+        <label className="text-sm">
+          New password <span className="text-muted">(at least 8 characters)</span>
+          <input type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} className={`${inputClass} mt-1`} />
+        </label>
+        <label className="text-sm">
+          Confirm new password
+          <input type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} className={`${inputClass} mt-1`} />
+        </label>
+        <button type="submit" className={`${buttonSecondary} justify-self-start`} disabled={busy || !current || !next}>
+          {busy ? "Re-encrypting…" : "Change password"}
+        </button>
+        {msg && (
+          <p role={msg.ok ? "status" : "alert"} className={`text-sm ${msg.ok ? "text-ok" : "text-danger"}`}>
+            {msg.text}
+          </p>
+        )}
+      </form>
+
+      <div className="mt-8">
+        <h3 className="font-semibold">Delete account</h3>
+        <p className="mt-1 text-sm text-muted">Erases the password and every bit of SynqAI data on this device: keys, chats, memory and usage.</p>
+        <button
+          type="button"
+          className={`${buttonSecondary} mt-3 text-danger`}
+          onClick={async () => {
+            if (!window.confirm("Delete your account and erase all SynqAI data on this device? This can't be undone.")) return;
+            await eraseEverything();
+            reloadTo("/");
+          }}
+        >
+          Delete account and data
+        </button>
+      </div>
+    </Section>
+  );
+}
+
 function DataSection() {
   const [done, setDone] = useState<string | null>(null);
   const act = (label: string, fn: () => void) => {
@@ -338,7 +449,7 @@ function DataSection() {
     setDone(`${label}: done.`);
   };
   return (
-    <Section id="data" title="Your data" intro="Everything below is stored only in this browser. Nothing is kept on our server.">
+    <Section id="data" title="Your data" intro="Everything below is stored only in this browser (encrypted, if you have a password). Nothing is kept on our server.">
       <div className="flex flex-wrap gap-2">
         <button type="button" className={buttonSecondary} onClick={() =>
             act("Clear the chat", () => {

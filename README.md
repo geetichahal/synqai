@@ -4,7 +4,7 @@
 
 **Live:** [synqai-nu.vercel.app](https://synqai-nu.vercel.app)
 
-SynqAI is a chat app for students who don't want to pay for AI. You add your own free API keys (Gemini, Groq, Cerebras, NVIDIA, Mistral, OpenRouter), and SynqAI uses them in turn. When one provider's free quota runs out, the conversation continues on the next one without losing context. There's no sign-up and no database: keys and chats stay in your browser.
+SynqAI is a chat app for students who don't want to pay for AI. You add your own free API keys (Gemini, Groq, Cerebras, NVIDIA, Mistral, OpenRouter), and SynqAI uses them in turn. When one provider's free quota runs out, the conversation continues on the next one without losing context. There's no server and no database: keys and chats stay in your browser, encrypted with your password if you sign up.
 
 ![The chat: a PDF attached, a switch from a model that hit its rate limit, and the answer with formulas](docs/images/chat.png)
 
@@ -34,6 +34,7 @@ SynqAI is a chat app for students who don't want to pay for AI. You add your own
 **The app**
 
 - **Guided setup**: steps for each provider, a *Test key* button, and a warning when a key looks like it belongs to a different provider
+- **Sign up and log in, on your device**: a password encrypts your keys, chats and memory in the browser (AES-256); it locks after 30 minutes without use, with no email and no server
 - **Private by design**: keys, chats, memory and usage stay in your browser; a relay forwards requests and keeps nothing
 - **Installable**: add it to your home screen or desktop; it opens offline with your saved chats
 - **Three themes**: Midnight, Cloud and Pop
@@ -61,13 +62,13 @@ The evaluation also found two real problems, both fixed: the spending cap *could
 | Answers | react-markdown, KaTeX |
 | Files | pdf.js (PDF), mammoth (Word), both loaded only when needed |
 | Voice | The browser's Web Speech API |
-| Storage | The browser's local storage (no database, no accounts) |
-| Tests | Vitest: 249 unit tests, an evaluation suite, and opt-in live tests |
+| Storage | The browser's local storage, encrypted with the Web Crypto API when you sign up (no database, no server accounts) |
+| Tests | Vitest: 259 unit tests, an evaluation suite, and opt-in live tests |
 | Hosting | Vercel |
 
 ```
 src/
-  app/            pages (/, /chat, /setup, /settings, /dashboard, /memory, /leaderboard, /privacy) and the relay API
+  app/            pages (/, /chat, /setup, /settings, /dashboard, /memory, /leaderboard, /login, /signup, /privacy) and the relay API
   components/     UI, one folder per page
   lib/
     providers/    one adapter interface, three adapters, the free-model catalog, key checks
@@ -77,7 +78,7 @@ src/
     files/        reading and sizing attached files
     leaderboard/  per-answer records and the score
     prompt/       prompt improver
-    client/       stores, React hooks (chat, voice, budget...), PWA
+    client/       stores, the password lock, React hooks (chat, voice, budget...), PWA
   eval/           the simulated world, scenarios and report
 ```
 
@@ -189,6 +190,16 @@ The score (0–100) adds up three things:
 - **Speed, 20%.** Time to the first words: the quickest model gets full marks, and each second slower costs a fifth of them.
 
 A model needs 3 answers before it gets a rank, and the page says "Close race" when the top two are less than 5 points apart. `/leaderboard` filters by topic and period, can rank by any single measure, shows the best model for each topic, and has **Try it first** to move a model to the front of Auto mode.
+
+### Sign up and log in (a password lock, no server)
+
+Everything already stays in the browser, so other visitors never see your chats. The account protects them from someone using the same computer. [src/lib/client/vault.ts](src/lib/client/vault.ts) and [vault-crypto.ts](src/lib/client/vault-crypto.ts):
+
+- **Sign up** turns the password into a key in the browser (PBKDF2, 600,000 rounds of SHA-256, random salt). Every store is then saved encrypted (AES-256-GCM, a fresh IV per write, each value tied to its storage name). Data from before signing up is encrypted too, and the plain copies are removed. The password is never stored or sent anywhere.
+- **Log in** decrypts everything into memory; each change is encrypted again before it's saved. Open tabs stay in sync, and locking one locks them all.
+- **Locking** happens after 30 minutes without use, or with the lock button, and does a full page load so no hidden page keeps decrypted data in memory. "Keep me logged in" keeps the key (which can't be exported) in IndexedDB for up to 7 days.
+- **No reset email**, because nobody else has the password: forgetting it means erasing this device's SynqAI data and starting again. Settings can change the password (everything is re-encrypted) or delete the account.
+- It's optional: "Use without a password" keeps the app working as before.
 
 ### Privacy: the relay
 
