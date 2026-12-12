@@ -10,6 +10,19 @@ const LINKS = [
     icon: <path d="M4 16V9M8 16V5M12 16v-5M16 16V7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />,
   },
   {
+    href: "/memory",
+    label: "Memory",
+    icon: (
+      <path
+        d="M6 3.5h8a1 1 0 011 1V17l-5-3-5 3V4.5a1 1 0 011-1z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+    ),
+  },
+  {
     href: "/settings",
     label: "Settings",
     icon: (

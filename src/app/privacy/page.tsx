@@ -9,6 +9,7 @@ const STORED: [string, string][] = [
   ["API keys", "The keys you add, one per provider."],
   ["Chats", "Your current conversation."],
   ["Quota counts", "When each model was used and how many tokens it took, for the last 24 hours."],
+  ["Memory", "Notes about you and a summary of the current chat, if memory is on. You can view, edit or clear them on the Memory page."],
   ["Activity", "The last 200 answers and switches, for the quota page."],
   ["Paid spend", "How much the paid lane has spent this month."],
   ["Settings", "Model order, limits you edited, paid-lane settings and your theme."],

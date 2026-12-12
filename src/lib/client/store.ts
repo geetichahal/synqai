@@ -9,6 +9,7 @@ import { useSyncExternalStore } from "react";
 import type { KeyCheck } from "../providers/key-check";
 import type { LimitOverrides } from "../providers/overrides";
 import type { ProviderId } from "../providers/types";
+import { EMPTY_MEMORY, type MemoryState, type MemoryUse } from "../memory/memory";
 import type { ActivityEntry } from "../quota/dashboard";
 import type { TrackerState } from "../quota/tracker";
 import type { SpendState } from "../router/cost";
@@ -91,6 +92,10 @@ export interface ReplyMeta {
   usageEstimated?: boolean;
   costUsd?: number;
   status: "streaming" | "done" | "stopped" | "error";
+  /** What memory the model was given: saved notes and how many earlier messages were summarised. */
+  memory?: MemoryUse;
+  /** True while older messages are being summarised, before the question is sent. */
+  remembering?: boolean;
   error?: string;
   retryAt?: number;
 }
@@ -140,3 +145,5 @@ export const checksStore = createLocalStore<Partial<Record<ProviderId, KeyCheck>
 export const limitsStore = createLocalStore<LimitOverrides>("synqai:limits", {});
 /** Recent answers and switches, for the dashboard. */
 export const activityStore = createLocalStore<ActivityEntry[]>("synqai:activity", EMPTY_ACTIVITY);
+/** Notes about the student and the summary of this chat (see lib/memory). */
+export const memoryStore = createLocalStore<MemoryState>("synqai:memory", EMPTY_MEMORY);

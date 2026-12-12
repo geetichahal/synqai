@@ -4,6 +4,7 @@ import { formatUsd, formatWait, modelLabel, providerName } from "@/lib/client/la
 import type { UiMessage } from "@/lib/client/store";
 import { CompareView } from "./CompareView";
 import { Markdown } from "./Markdown";
+import { MemoryUsed } from "./MemoryUsed";
 
 
 export function MessageView({ message, now, onChoose }: { message: UiMessage; now: number; onChoose: (index: number) => void }) {
@@ -39,8 +40,9 @@ export function MessageView({ message, now, onChoose }: { message: UiMessage; no
               {modelLabel(meta.provider, meta.model)}
             </span>
           ) : streaming ? (
-            <span>Choosing a model…</span>
+            <span>{meta.remembering ? "Updating memory…" : "Choosing a model…"}</span>
           ) : null}
+          {meta.memory && <MemoryUsed memory={meta.memory} />}
           {meta.lane === "paid" && meta.costUsd !== undefined && <span>{formatUsd(meta.costUsd)}</span>}
           {meta.usage && !streaming && (
             <span title={meta.usageEstimated ? "Estimated; the provider did not report token counts" : undefined}>

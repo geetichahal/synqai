@@ -11,7 +11,8 @@ import { ProviderError } from "../providers/errors";
 import { createAdapter } from "../providers/index";
 import { applyLimitOverrides, unavailableModels } from "../providers/overrides";
 import { isAbortError } from "../providers/sse";
-import type { ChatMessage } from "../providers/types";
+import type { ChatMessage, ProviderConfig } from "../providers/types";
+import { buildConversation, buildSummaryRequest, EMPTY_MEMORY, mergeNotes, messagesToFold, parseSummary, type MemoryState } from "../memory/memory";
 import { addActivity, type ActivityEntry } from "../quota/dashboard";
 import { QuotaTracker } from "../quota/tracker";
 import { SpendTracker } from "../router/cost";
@@ -19,7 +20,7 @@ import { completeOrder } from "../router/order";
 import { compare } from "../router/compare";
 import { NoModelAvailableError, route, type ModelRef, type PaidOffer } from "../router/router";
 import { relayFetch } from "../relay";
-import { activityStore, chatStore, checksStore, keysStore, limitsStore, quotaStore, settingsStore, spendStore, type UiMessage } from "./store";
+import { activityStore, chatStore, memoryStore, checksStore, keysStore, limitsStore, quotaStore, settingsStore, spendStore, type UiMessage } from "./store";
 
 export const SYSTEM_PROMPT =
   "You are SynqAI, a helpful study assistant for students. Answer clearly and accurately. Use Markdown for structure and code.";
@@ -31,14 +32,66 @@ export interface PendingPaid {
 
 const newId = () => crypto.randomUUID();
 
-/** Builds the conversation sent to the model from finished messages. */
-export function toChatMessages(history: UiMessage[]): ChatMessage[] {
-  return [
-    { role: "system", content: SYSTEM_PROMPT },
-    ...history
-      .filter((m) => m.role === "user" || (m.meta?.status === "done" && m.content))
-      .map((m) => ({ role: m.role, content: m.content })),
-  ];
+/** Messages that count as conversation: the student's, and answers that finished. */
+export function finishedMessages(history: UiMessage[]): UiMessage[] {
+  return history.filter((m) => m.role === "user" || (m.meta?.status === "done" && m.content));
+}
+
+/** Builds the conversation sent to the model, with memory (saved notes and the chat summary) when on. */
+export function toChatMessages(history: UiMessage[], memory: MemoryState = { ...EMPTY_MEMORY, enabled: false }): ChatMessage[] {
+  return buildConversation(SYSTEM_PROMPT, finishedMessages(history), memory).messages;
+}
+
+/**
+ * If older messages are big enough, folds them into the chat summary (and
+ * picks up lasting facts as notes) with one free request. Runs before the
+ * question is sent, with the same quota tracker, so counts stay right.
+ * On any failure the chat simply sends the full history as before.
+ */
+async function updateMemory(
+  history: UiMessage[],
+  deps: { tracker: QuotaTracker; spend: SpendTracker; catalog: ProviderConfig[]; signal: AbortSignal },
+  log: ActivityEntry[],
+): Promise<void> {
+  const memory = memoryStore.get();
+  const fold = messagesToFold(finishedMessages(history), memory);
+  if (!fold) return;
+  const settings = settingsStore.get();
+  let text = "";
+  try {
+    for await (const event of route(
+      buildSummaryRequest(memory.summary?.text, fold, memory.notes),
+      {
+        keys: keysStore.get(),
+        order: completeOrder(settings.order, deps.catalog),
+        disabled: [...settings.disabled, ...unavailableModels(deps.catalog, checksStore.get())],
+        maxOutputTokens: 800,
+        signal: deps.signal,
+      },
+      { tracker: deps.tracker, spend: deps.spend, catalog: deps.catalog, createAdapter: (id) => createAdapter(id, relayFetch) },
+    )) {
+      if (event.type === "text") text += event.text;
+      else if (event.type === "fallback") text = "";
+      else if (event.type === "done") {
+        log.push({ t: Date.now(), provider: event.provider, model: event.model, outcome: "answered", tokens: event.usage.inputTokens + event.usage.outputTokens });
+      }
+    }
+  } catch (e) {
+    if (isAbortError(e)) throw e;
+    return; // no free model for the summary right now: send the full history
+  }
+  const result = parseSummary(text);
+  if (!result) return;
+  memoryStore.set((m) => ({
+    ...m,
+    notes: mergeNotes(m.notes, result.facts, Date.now(), newId),
+    summary: {
+      text: result.summary,
+      coveredUntil: fold.at(-1)!.id,
+      messages: (m.summary?.messages ?? 0) + fold.length,
+      updatedAt: Date.now(),
+    },
+  }));
 }
 
 export function useChat() {
@@ -80,11 +133,21 @@ export function useChat() {
     const activity: ActivityEntry[] = [];
 
     try {
+      if (messagesToFold(finishedMessages(history), memoryStore.get())) {
+        update((r) => ({ ...r, meta: { ...r.meta!, remembering: true } }));
+        await updateMemory(history, { tracker, spend, catalog, signal: controller.signal }, activity);
+        update((r) => ({ ...r, meta: { ...r.meta!, remembering: false } }));
+      }
+      const memory = memoryStore.get();
+      const conversation = buildConversation(SYSTEM_PROMPT, finishedMessages(history), memory);
+      if (memory.enabled && (conversation.use.notes > 0 || conversation.use.summarized > 0)) {
+        update((r) => ({ ...r, meta: { ...r.meta!, memory: conversation.use } }));
+      }
       if (compareWith) {
         const setAnswer = (i: number, change: (a: NonNullable<UiMessage["compare"]>[number]) => NonNullable<UiMessage["compare"]>[number]) =>
           update((r) => ({ ...r, compare: r.compare!.map((a, k) => (k === i ? change(a) : a)) }));
         for await (const event of compare(
-          toChatMessages(history),
+          conversation.messages,
           compareWith,
           {
             keys: keysStore.get(),
@@ -109,7 +172,7 @@ export function useChat() {
           }
         }
       } else for await (const event of route(
-        toChatMessages(history),
+        conversation.messages,
         {
           keys: keysStore.get(),
           mode: settings.mode,
@@ -209,7 +272,10 @@ export function useChat() {
   }, []);
 
   const clear = useCallback(() => {
-    if (!abortRef.current) chatStore.set([]);
+    if (abortRef.current) return;
+    chatStore.set([]);
+    // The summary belongs to this chat; saved notes carry over to the next one.
+    memoryStore.set((m) => ({ ...m, summary: null }));
   }, []);
 
   return { live, pendingPaid, send, stop, choose, clear, busy: live !== null };

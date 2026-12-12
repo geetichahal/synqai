@@ -7,6 +7,7 @@ import { useState } from "react";
 import { formatWait, modelLabel, providerName } from "@/lib/client/labels";
 import type { CompareAnswer, UiMessage } from "@/lib/client/store";
 import { Markdown } from "./Markdown";
+import { MemoryUsed } from "./MemoryUsed";
 
 const COLS = { 2: "md:grid-cols-2", 3: "md:grid-cols-3" } as const;
 
@@ -25,6 +26,7 @@ export function CompareView({ message, now, onChoose }: { message: UiMessage; no
         </svg>
         Compared {answers.length} models
         {!streaming && message.chosen !== undefined && <span>· the chat continues with the one marked ✓</span>}
+        {message.meta?.memory && <MemoryUsed memory={message.meta.memory} />}
       </p>
 
       {/* Phone: one answer at a time */}

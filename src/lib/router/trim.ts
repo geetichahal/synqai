@@ -1,7 +1,7 @@
 /**
  * Fits a conversation into a model's context window.
  *
- * When switching from a 1M-token model (Gemini) to an 8K one (GitHub), the
+ * When switching from a 1M-token model (Gemini) to a 131K one (Mistral), the
  * whole history may not fit. We keep the system prompt and the newest
  * messages, and drop the oldest until it fits. The conversation must start
  * with a user message (Gemini and Claude require it), so a leading

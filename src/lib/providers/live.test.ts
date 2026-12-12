@@ -146,3 +146,33 @@ describe.skipIf(!process.env.GEMINI_API_KEY)("live: prompt improver", () => {
     });
   }
 });
+
+// Memory: a real model must return parseable JSON with a summary and lasting facts, and no secrets.
+describe.skipIf(!process.env.GEMINI_API_KEY)("live: memory summary", () => {
+  it("summarises a chat and picks up facts, not secrets", { timeout: 30_000 }, async () => {
+    const { buildSummaryRequest, parseSummary, mergeNotes } = await import("../memory/memory");
+    const { createAdapter } = await import("./index");
+    const chat = [
+      { id: "1", role: "user" as const, content: "I'm a 3rd-year B.Tech CSE student and my DBMS exam is on 18 December. My college wifi password is tiger123. What is 2NF?" },
+      { id: "2", role: "assistant" as const, content: "2NF means the table is in 1NF and every non-key column depends on the whole primary key, not just part of a composite key. Example: in (StudentID, CourseID, StudentName), StudentName depends only on StudentID, so split it into its own table." },
+      { id: "3", role: "user" as const, content: "Please always explain with small table examples. And 3NF?" },
+      { id: "4", role: "assistant" as const, content: "3NF: in 2NF and no transitive dependencies. If DeptName depends on DeptID which depends on EmployeeID, move DeptName to a Department table." },
+    ];
+    let text = "";
+    for await (const e of createAdapter("gemini").stream(
+      { model: process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite", messages: buildSummaryRequest(undefined, chat, []), maxOutputTokens: 800 },
+      process.env.GEMINI_API_KEY!,
+    )) {
+      if (e.type === "text") text += e.text;
+    }
+    const result = parseSummary(text);
+    console.log("[memory]", JSON.stringify(result, null, 2));
+    expect(result).not.toBeNull();
+    expect(result!.summary.toLowerCase()).toMatch(/2nf|second normal/);
+    expect(result!.summary.toLowerCase()).toMatch(/3nf|third normal/);
+    const notes = mergeNotes([], result!.facts, 0, () => "x");
+    const all = notes.map((n) => n.text).join(" ").toLowerCase();
+    expect(all).toMatch(/dbms|exam/);
+    expect(all + result!.summary.toLowerCase()).not.toContain("tiger123");
+  });
+});
