@@ -25,12 +25,23 @@ SynqAI is a chat app for students who don't want to pay for AI. You add your own
 
 The router is written by hand (no LiteLLM). Each provider sits behind one `ProviderAdapter` interface ([src/lib/providers/types.ts](src/lib/providers/types.ts)). Every provider error is mapped to one shared set of kinds (rate limit, auth, context length, server, network, bad request) so the router can decide whether to switch, wait or stop ([src/lib/providers/errors.ts](src/lib/providers/errors.ts)).
 
+Three adapters cover all nine providers:
+
+- **OpenAI-compatible** ([openai-compatible.ts](src/lib/providers/openai-compatible.ts)): Groq, NVIDIA, GitHub Models, OpenRouter, Cerebras, Mistral, OpenAI
+- **Gemini** ([gemini.ts](src/lib/providers/gemini.ts)): native API; counts "thinking" tokens toward quota
+- **Claude** ([anthropic.ts](src/lib/providers/anthropic.ts)): native Messages API, including errors that arrive mid-stream
+
+All three share one streaming parser ([sse.ts](src/lib/providers/sse.ts)) that is tested against replies cut at every possible point, including in the middle of a character.
+
 ## Run locally
 
 ```bash
 npm install
 npm run dev     # http://localhost:3000
-npm test        # unit tests
+npm test        # unit tests (offline, no API calls)
+
+# optional: check real providers with your own keys
+GEMINI_API_KEY=... GROQ_API_KEY=... NVIDIA_API_KEY=... npm run test:live
 ```
 
 ## Roadmap

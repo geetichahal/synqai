@@ -33,6 +33,11 @@ describe("classifyHttpError", () => {
     expect(err.status).toBe(429);
   });
 
+  it("reads Gemini's retryDelay from the body when there is no header", () => {
+    const body = '{"error":{"code":429,"details":[{"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay": "23s"}]}}';
+    expect(classifyHttpError(429, body, noHeaders, NOW).retryAfterMs).toBe(23_000);
+  });
+
   it("401 and 403 are auth errors", () => {
     expect(classifyHttpError(401, "", noHeaders).kind).toBe("auth");
     expect(classifyHttpError(403, "", noHeaders).kind).toBe("auth");

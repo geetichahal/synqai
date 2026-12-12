@@ -51,6 +51,12 @@ export function parseRetryAfter(value: string | null, now = Date.now()): number 
   return Math.max(0, date - now);
 }
 
+/** Gemini puts the wait in the body instead: `"retryDelay": "23s"`. */
+function parseRetryDelayInBody(body: string): number | undefined {
+  const m = body.match(/"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/);
+  return m ? Math.round(Number(m[1]) * 1000) : undefined;
+}
+
 const CONTEXT_PATTERNS = [
   /context length/i,
   /context window/i,
@@ -71,7 +77,8 @@ export function classifyHttpError(
   headers: Headers,
   now = Date.now(),
 ): ProviderError {
-  const retryAfterMs = parseRetryAfter(headers.get("retry-after"), now);
+  const retryAfterMs =
+    parseRetryAfter(headers.get("retry-after"), now) ?? parseRetryDelayInBody(body);
   const message = `HTTP ${status}: ${body.slice(0, 300)}`;
   const opts = { status, retryAfterMs };
 
