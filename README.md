@@ -203,6 +203,8 @@ Everything already stays in the browser, so other visitors never see your chats.
 
 ![The log-in page, Pop theme: the password unlocks chats and keys encrypted on this device](docs/images/login.png)
 
+![After sign-up, Midnight theme: the recovery code, shown once, to copy or download](docs/images/recovery-code.png)
+
 ### Privacy: the relay
 
 The router runs **in the browser**, so keys, chats, memory, quota and spend never leave the student's device except as the request to the chosen provider. Some providers block direct browser calls (CORS), so requests go through [/api/relay](src/app/api/relay/[provider]/[...path]/route.ts), which forwards them unchanged and streams the reply back. The relay stores and logs nothing, forwards only the headers the provider needs (never cookies), and only allows the eight provider APIs and their chat and model-list endpoints, so it can't be used as an open proxy. `/privacy` lists everything that is stored and where.
