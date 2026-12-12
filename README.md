@@ -33,6 +33,16 @@ Three adapters cover all nine providers:
 
 All three share one streaming parser ([sse.ts](src/lib/providers/sse.ts)) that is tested against replies cut at every possible point, including in the middle of a character.
 
+### Quota tracking
+
+[src/lib/quota/tracker.ts](src/lib/quota/tracker.ts) decides whether a model can take the next request. It learns from three sources:
+
+1. **Its own counting** of requests and tokens over rolling 1-minute and 24-hour windows
+2. **Rate-limit headers** ("0 requests left, resets in 30s")
+3. **Errors**: a `429` is the final word; the model cools down for as long as the provider says, or with doubling backoff when it doesn't say
+
+Limits apply per model on some providers (Groq, Gemini) and per account on others (OpenRouter, NVIDIA), so each provider declares its `limitScope`. Free-tier numbers in [catalog.ts](src/lib/providers/catalog.ts) are editable estimates: counting only *predicts*, and the provider's response decides.
+
 ## Run locally
 
 ```bash

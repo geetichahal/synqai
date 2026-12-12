@@ -34,6 +34,8 @@ export interface ModelInfo {
   label: string;
   /** Max tokens (input + output) the model accepts. Used to trim history when switching. */
   contextWindow: number;
+  /** Free-tier limits for this model, when the provider limits each model separately. */
+  limits?: QuotaLimits;
 }
 
 /**
@@ -51,14 +53,25 @@ export interface QuotaLimits {
 export interface Pricing {
   inputPerMillion: number;
   outputPerMillion: number;
+  /** Some models cost more once the prompt passes a size (e.g. Claude Haiku 5.5 past 100K tokens). */
+  longPrompt?: { aboveInputTokens: number; inputPerMillion: number; outputPerMillion: number };
 }
+
+/**
+ * Where a provider's free limits apply:
+ *  - "model": each model has its own allowance (Groq, Gemini, GitHub, Cerebras)
+ *  - "provider": one allowance shared by all its models (OpenRouter, NVIDIA, Mistral)
+ */
+export type LimitScope = "model" | "provider";
 
 export interface ProviderConfig {
   id: ProviderId;
   name: string;
   lane: Lane;
   models: ModelInfo[];
-  limits: QuotaLimits;
+  limitScope: LimitScope;
+  /** Shared limits, used when limitScope is "provider". */
+  limits?: QuotaLimits;
   /** Paid lane only: per-model prices, keyed by model id. */
   pricing?: Record<string, Pricing>;
   /** Where students get a key. Shown in the onboarding guide. */
