@@ -45,3 +45,30 @@ for (const { id, env, model } of LIVE) {
     });
   });
 }
+
+describe.skipIf(!process.env.GEMINI_API_KEY)("live: router", () => {
+  it("switches from a provider with a bad key to Gemini", { timeout: 30_000 }, async () => {
+    const { route } = await import("../router/router");
+    const { QuotaTracker } = await import("../quota/tracker");
+    const { SpendTracker } = await import("../router/cost");
+    const deps = { tracker: new QuotaTracker(), spend: new SpendTracker() };
+    const events = [];
+    for await (const e of route(
+      [{ role: "user", content: "Reply with just the word: pong" }],
+      {
+        keys: { gemini: process.env.GEMINI_API_KEY, groq: "invalid-key-123" },
+        order: [
+          { provider: "groq", model: "llama-3.1-8b-instant" },
+          { provider: "gemini", model: process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite" },
+        ],
+        maxOutputTokens: 200,
+      },
+      deps,
+    )) events.push(e);
+    console.log("[router]", events.map((e) => e.type).join(" -> "));
+    expect(events[0]).toMatchObject({ type: "attempt", provider: "groq" });
+    expect(events.find((e) => e.type === "fallback")).toMatchObject({ provider: "groq", reason: "API key was rejected" });
+    expect(events.at(-1)).toMatchObject({ type: "done", provider: "gemini" });
+    expect(deps.tracker.status("groq", "llama-3.1-8b-instant").state).toBe("key_invalid");
+  });
+});

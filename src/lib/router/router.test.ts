@@ -1,0 +1,290 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ProviderError } from "../providers/errors";
+import type { ChatMessage, ChatRequest, ProviderAdapter, ProviderId, StreamEvent } from "../providers/types";
+import { QuotaTracker } from "../quota/tracker";
+import { SpendTracker } from "./cost";
+import { NoModelAvailableError, route, type RouteOptions, type RouterDeps, type RouterEvent } from "./router";
+
+// ---------- fake providers ----------
+
+type Script = (req: ChatRequest) => AsyncIterable<StreamEvent>;
+
+const ok =
+  (text: string, usage = { inputTokens: 10, outputTokens: 5 }): Script =>
+  async function* () {
+    yield { type: "text", text };
+    yield { type: "usage", usage };
+  };
+
+const okNoUsage =
+  (text: string): Script =>
+  async function* () {
+    yield { type: "text", text };
+  };
+
+const fail =
+  (err: unknown): Script =>
+  () => ({
+    [Symbol.asyncIterator]: () => ({ next: () => Promise.reject(err) }),
+  });
+
+const failAfter =
+  (text: string, err: unknown): Script =>
+  async function* () {
+    yield { type: "text", text };
+    throw err;
+  };
+
+const rateLimit = (ms?: number) => new ProviderError("rate_limit", "429", { retryAfterMs: ms });
+
+let calls: { provider: ProviderId; request: ChatRequest }[];
+let scripts: Partial<Record<ProviderId, Script>>;
+let clock: number;
+let deps: RouterDeps;
+
+function createAdapter(id: ProviderId): ProviderAdapter {
+  return {
+    id,
+    stream(request) {
+      calls.push({ provider: id, request });
+      const script = scripts[id];
+      if (!script) throw new Error(`no script for ${id}`);
+      return script(request);
+    },
+  };
+}
+
+beforeEach(() => {
+  calls = [];
+  scripts = {};
+  clock = Date.parse("2026-12-12T10:00:00Z");
+  deps = {
+    tracker: new QuotaTracker({ now: () => clock }),
+    spend: new SpendTracker({ now: () => clock }),
+    createAdapter,
+  };
+});
+
+const hi: ChatMessage[] = [{ role: "user", content: "Hi" }];
+
+async function run(options: RouteOptions, messages = hi) {
+  const events: RouterEvent[] = [];
+  let error: unknown;
+  try {
+    for await (const e of route(messages, options, deps)) events.push(e);
+  } catch (e) {
+    error = e;
+  }
+  const text = events.flatMap((e) => (e.type === "text" ? [e.text] : [])).join("");
+  return { events, text, error, done: events.find((e) => e.type === "done") };
+}
+
+// ---------- tests ----------
+
+describe("auto mode", () => {
+  it("uses the first free model that has a key", async () => {
+    scripts = { gemini: ok("Hello from Gemini") };
+    const r = await run({ keys: { gemini: "g", groq: "q" } });
+    expect(r.text).toBe("Hello from Gemini");
+    expect(r.done).toMatchObject({ provider: "gemini", model: "gemini-3.5-flash-lite", costUsd: 0 });
+    expect(calls).toHaveLength(1);
+  });
+
+  it("skips providers without a key", async () => {
+    scripts = { groq: ok("Hi from Groq") };
+    const r = await run({ keys: { groq: "q" } });
+    expect(r.done).toMatchObject({ provider: "groq" });
+  });
+
+  it("switches to the next model on a 429 and cools the first one down", async () => {
+    scripts = { gemini: fail(rateLimit(30_000)), groq: ok("Groq here") };
+    const r = await run({ keys: { gemini: "g", groq: "q" } });
+    expect(r.text).toBe("Groq here");
+    expect(r.events.find((e) => e.type === "fallback")).toMatchObject({
+      provider: "gemini",
+      reason: "Rate limit reached",
+      discardText: false,
+    });
+    expect(deps.tracker.status("gemini", "gemini-3.5-flash-lite").state).toBe("cooling_down");
+  });
+
+  it("tells the UI to clear a half-finished reply when a model fails mid-stream", async () => {
+    scripts = { gemini: failAfter("Half an ans", new ProviderError("server", "500")), groq: ok("Full answer") };
+    const r = await run({ keys: { gemini: "g", groq: "q" } });
+    expect(r.events.find((e) => e.type === "fallback")).toMatchObject({ discardText: true });
+    expect(r.done).toMatchObject({ provider: "groq" });
+  });
+
+  it("does not even try a model that is cooling down", async () => {
+    deps.tracker.recordError("gemini", "gemini-3.5-flash-lite", rateLimit(60_000));
+    scripts = { groq: ok("Groq") };
+    await run({ keys: { gemini: "g", groq: "q" } });
+    expect(calls.map((c) => c.provider)).toEqual(["groq"]);
+  });
+
+  it("tries other models of the same provider when limits are per model", async () => {
+    scripts = { groq: fail(rateLimit(60_000)) };
+    await run({ keys: { groq: "q" } });
+    expect(calls.map((c) => c.request.model)).toEqual([
+      "llama-3.3-70b-versatile",
+      "openai/gpt-oss-120b",
+      "llama-3.1-8b-instant",
+    ]);
+  });
+
+  it("tries a model predicted to be out only after the ready ones", async () => {
+    for (let i = 0; i < 15; i++) deps.tracker.recordSuccess("gemini", "gemini-3.5-flash-lite", { inputTokens: 1, outputTokens: 1 });
+    scripts = { gemini: ok("Gemini"), groq: fail(rateLimit(60_000)) };
+    const r = await run({ keys: { gemini: "g", groq: "q" } });
+    expect(calls.map((c) => c.provider)).toEqual(["groq", "groq", "groq", "gemini"]);
+    expect(r.done).toMatchObject({ provider: "gemini" });
+  });
+
+  it("follows the student's order and skips models they switched off", async () => {
+    scripts = { groq: ok("Groq"), gemini: ok("Gemini") };
+    const r = await run({
+      keys: { gemini: "g", groq: "q" },
+      order: [
+        { provider: "groq", model: "llama-3.1-8b-instant" },
+        { provider: "gemini", model: "gemini-3.5-flash-lite" },
+      ],
+      disabled: ["groq/llama-3.1-8b-instant"],
+    });
+    expect(r.done).toMatchObject({ provider: "gemini" });
+  });
+
+  it("estimates usage when the provider sends none", async () => {
+    scripts = { gemini: okNoUsage("a".repeat(400)) };
+    const r = await run({ keys: { gemini: "g" } });
+    expect(r.done).toMatchObject({ usageEstimated: true, usage: { outputTokens: 100 } });
+    expect(deps.tracker.status("gemini", "gemini-3.5-flash-lite").used.requestsDay).toBe(1);
+  });
+
+  it("trims history for a small-context model and says how much was dropped", async () => {
+    const long: ChatMessage[] = [];
+    for (let i = 0; i < 20; i++) {
+      long.push({ role: "user", content: "question ".repeat(300) });
+      long.push({ role: "assistant", content: "answer ".repeat(300) });
+    }
+    long.push({ role: "user", content: "Last question" });
+    scripts = { github: ok("GPT") };
+    const r = await run({ keys: { github: "gh" } }, long);
+    const attempt = r.events.find((e) => e.type === "attempt");
+    expect(attempt).toMatchObject({ provider: "github" });
+    expect(attempt && "droppedMessages" in attempt && attempt.droppedMessages).toBeGreaterThan(0);
+    const sent = calls[0].request.messages;
+    expect(sent.at(-1)!.content).toBe("Last question");
+    expect(sent[0].role).toBe("user");
+  });
+
+  it("lets Stop through without switching, and still counts the request", async () => {
+    const abort = new DOMException("aborted", "AbortError");
+    scripts = { gemini: failAfter("partial", abort), groq: ok("never") };
+    const r = await run({ keys: { gemini: "g", groq: "q" } });
+    expect(r.error).toBe(abort);
+    expect(calls).toHaveLength(1);
+    expect(deps.tracker.status("gemini", "gemini-3.5-flash-lite").used.requestsDay).toBe(1);
+  });
+});
+
+describe("when nothing is available", () => {
+  it("asks for a key when there are none", async () => {
+    const r = await run({ keys: {} });
+    expect(r.error).toBeInstanceOf(NoModelAvailableError);
+    expect((r.error as NoModelAvailableError).reason).toBe("no_keys");
+  });
+
+  it("says when the soonest model frees up", async () => {
+    deps.tracker.recordError("gemini", "gemini-3.5-flash-lite", rateLimit(90_000));
+    const r = await run({ keys: { gemini: "g" } });
+    const err = r.error as NoModelAvailableError;
+    expect(err.reason).toBe("all_busy");
+    expect(err.retryAt).toBe(clock + 90_000);
+  });
+
+  it("reports the last error when every model failed", async () => {
+    scripts = { gemini: fail(new ProviderError("auth", "401")) };
+    const r = await run({ keys: { gemini: "bad" } });
+    const err = r.error as NoModelAvailableError;
+    expect(err.reason).toBe("all_failed");
+    expect(err.lastError?.kind).toBe("auth");
+  });
+});
+
+describe("paid lane", () => {
+  const paidOn = { enabled: true, monthlyCapUsd: 2, approval: "ask" as const };
+
+  it("is never used when switched off", async () => {
+    scripts = { gemini: fail(rateLimit(60_000)), anthropic: ok("Claude") };
+    const r = await run({ keys: { gemini: "g", anthropic: "a" } });
+    expect(calls.map((c) => c.provider)).toEqual(["gemini"]);
+    expect(r.error).toBeInstanceOf(NoModelAvailableError);
+  });
+
+  it("is used only after every free model, and only with the student's OK", async () => {
+    scripts = { gemini: fail(rateLimit(60_000)), anthropic: ok("Claude", { inputTokens: 1_000, outputTokens: 500 }) };
+    const confirmPaid = vi.fn(async () => true);
+    deps.confirmPaid = confirmPaid;
+    const r = await run({ keys: { gemini: "g", anthropic: "a" }, paid: paidOn });
+
+    expect(calls.map((c) => c.provider)).toEqual(["gemini", "anthropic"]);
+    expect(confirmPaid).toHaveBeenCalledOnce();
+    expect(confirmPaid.mock.calls[0]).toMatchObject([{ provider: "anthropic", model: "claude-opus-5-5", remainingUsd: 2 }]);
+    expect(r.done).toMatchObject({ provider: "anthropic", costUsd: 0.014 });
+    expect(deps.spend.spentThisMonth()).toBeCloseTo(0.014);
+  });
+
+  it("stops if the student says no", async () => {
+    scripts = { gemini: fail(rateLimit(60_000)), anthropic: ok("Claude") };
+    deps.confirmPaid = async () => false;
+    const r = await run({ keys: { gemini: "g", anthropic: "a" }, paid: paidOn });
+    expect((r.error as NoModelAvailableError).reason).toBe("paid_declined");
+    expect(calls.map((c) => c.provider)).toEqual(["gemini"]);
+  });
+
+  it("does not ask when approval is automatic", async () => {
+    scripts = { anthropic: ok("Claude") };
+    const confirmPaid = vi.fn(async () => true);
+    deps.confirmPaid = confirmPaid;
+    await run({ keys: { anthropic: "a" }, paid: { ...paidOn, approval: "auto" } });
+    expect(confirmPaid).not.toHaveBeenCalled();
+  });
+
+  it("never goes over the cap: skips models whose worst case doesn't fit", async () => {
+    deps.spend.add(1.985); // $0.015 left. Worst cases at 2048 output tokens: Opus ~$0.041, Sonnet ~$0.020, Haiku ~$0.001
+    scripts = { anthropic: ok("Claude") };
+    const r = await run({ keys: { anthropic: "a" }, paid: { ...paidOn, approval: "auto" } });
+    // Opus and Sonnet don't fit; Haiku does.
+    expect(calls.map((c) => c.request.model)).toEqual(["claude-haiku-5-5"]);
+    expect(r.done).toMatchObject({ model: "claude-haiku-5-5" });
+  });
+
+  it("reports the cap when no paid model fits", async () => {
+    deps.spend.add(2);
+    scripts = { anthropic: ok("Claude") };
+    const r = await run({ keys: { anthropic: "a" }, paid: { ...paidOn, approval: "auto" } });
+    expect((r.error as NoModelAvailableError).reason).toBe("cap_reached");
+    expect(calls).toHaveLength(0);
+  });
+});
+
+describe("locked mode", () => {
+  it("uses only the chosen model, even when others come first", async () => {
+    scripts = { groq: ok("Groq 8B"), gemini: ok("Gemini") };
+    const r = await run({
+      keys: { gemini: "g", groq: "q" },
+      mode: { type: "locked", provider: "groq", model: "llama-3.1-8b-instant" },
+    });
+    expect(r.done).toMatchObject({ model: "llama-3.1-8b-instant" });
+  });
+
+  it("passes the error on instead of switching", async () => {
+    scripts = { gemini: fail(rateLimit(10_000)), groq: ok("Groq") };
+    const r = await run({
+      keys: { gemini: "g", groq: "q" },
+      mode: { type: "locked", provider: "gemini", model: "gemini-3.5-flash-lite" },
+    });
+    expect((r.error as ProviderError).kind).toBe("rate_limit");
+    expect(calls.map((c) => c.provider)).toEqual(["gemini"]);
+  });
+});

@@ -43,6 +43,16 @@ All three share one streaming parser ([sse.ts](src/lib/providers/sse.ts)) that i
 
 Limits apply per model on some providers (Groq, Gemini) and per account on others (OpenRouter, NVIDIA), so each provider declares its `limitScope`. Free-tier numbers in [catalog.ts](src/lib/providers/catalog.ts) are editable estimates: counting only *predicts*, and the provider's response decides.
 
+### Routing
+
+[src/lib/router/router.ts](src/lib/router/router.ts) sends each chat turn to the best available model:
+
+1. Free models that are ready, in the student's order
+2. Free models predicted to be used up (limits are estimates, so they are still worth a try)
+3. Paid models, only if enabled, only with the student's OK, and only if the **worst-case** cost of the reply fits under the monthly cap, so the cap can never be exceeded
+
+When a model fails, the router records why, tells the UI (and whether to clear a half-finished reply), and moves on. Before each attempt the history is trimmed to fit that model's context window ([trim.ts](src/lib/router/trim.ts)). In *locked* mode the student's chosen model is used alone and its errors are shown, not hidden.
+
 ## Run locally
 
 ```bash
