@@ -9,6 +9,7 @@ import { useSyncExternalStore } from "react";
 import type { KeyCheck } from "../providers/key-check";
 import type { LimitOverrides } from "../providers/overrides";
 import type { ProviderId } from "../providers/types";
+import type { ActivityEntry } from "../quota/dashboard";
 import type { TrackerState } from "../quota/tracker";
 import type { SpendState } from "../router/cost";
 import type { ModelRef, PaidSettings, RouteMode } from "../router/router";
@@ -108,6 +109,7 @@ export const DEFAULT_SETTINGS: Settings = {
 
 const EMPTY_KEYS: Keys = {};
 const EMPTY_CHAT: UiMessage[] = [];
+const EMPTY_ACTIVITY: ActivityEntry[] = [];
 
 export const keysStore = createLocalStore<Keys>("synqai:keys", EMPTY_KEYS);
 export const settingsStore = createLocalStore<Settings>("synqai:settings", DEFAULT_SETTINGS);
@@ -118,3 +120,5 @@ export const spendStore = createLocalStore<SpendState | null>("synqai:spend", nu
 export const checksStore = createLocalStore<Partial<Record<ProviderId, KeyCheck>>>("synqai:checks", {});
 /** The student's own free-tier limits, on top of the catalog's estimates. */
 export const limitsStore = createLocalStore<LimitOverrides>("synqai:limits", {});
+/** Recent answers and switches, for the dashboard. */
+export const activityStore = createLocalStore<ActivityEntry[]>("synqai:activity", EMPTY_ACTIVITY);

@@ -32,6 +32,15 @@
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --backdrop: radial-gradient(60rem 30rem at 15% -10%, rgb(139 92 246 / 0.18), transparent 60%),
     radial-gradient(50rem 30rem at 110% 10%, rgb(34 211 238 / 0.12), transparent 60%);
+  /* Chart colours, one per provider in catalog order (checked for colour-blind separation). */
+  --series-gemini: #338ced;
+  --series-groq: #e76624;
+  --series-cerebras: #00a888;
+  --series-nvidia: #d28e05;
+  --series-mistral: #e24d8b;
+  --series-openrouter: #0aac23;
+  --series-anthropic: #9887ef;
+  --series-openai: #eb6263;
 }
 
 /* Cloud: light, soft, calm */
@@ -58,6 +67,15 @@
   --font-body: var(--font-jakarta);
   --ease: cubic-bezier(0.25, 0.8, 0.25, 1);
   --backdrop: radial-gradient(50rem 25rem at 50% -10%, rgb(79 107 255 / 0.08), transparent 70%);
+  /* Chart colours, one per provider in catalog order (checked for colour-blind separation). */
+  --series-gemini: #257de0;
+  --series-groq: #f47230;
+  --series-cerebras: #00b894;
+  --series-nvidia: #f2a600;
+  --series-mistral: #ee7fac;
+  --series-openrouter: #008a17;
+  --series-anthropic: #6a4ce2;
+  --series-openai: #ec4647;
 }
 
 /* Pop: bold, chunky, playful */
@@ -84,9 +102,25 @@
   --font-body: var(--font-bricolage);
   --ease: cubic-bezier(0.34, 1.56, 0.64, 1); /* overshoot: bouncy */
   --backdrop: radial-gradient(circle at 1px 1px, rgb(17 17 17 / 0.12) 1px, transparent 0) 0 0 / 22px 22px;
+  /* Chart colours, one per provider in catalog order (checked for colour-blind separation). */
+  --series-gemini: #257de0;
+  --series-groq: #f47230;
+  --series-cerebras: #00b894;
+  --series-nvidia: #f2a600;
+  --series-mistral: #ee7fac;
+  --series-openrouter: #008a17;
+  --series-anthropic: #6a4ce2;
+  --series-openai: #ec4647;
+}
+
+/* Hairlines for chart grids and table rows: quieter than --line (which is black in Pop). */
+[data-theme],
+:root {
+  --grid: color-mix(in oklab, var(--muted) 28%, transparent);
 }
 
 @theme inline {
+  --color-grid: var(--grid);
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);

@@ -12,12 +12,13 @@ import { createAdapter } from "../providers/index";
 import { applyLimitOverrides, unavailableModels } from "../providers/overrides";
 import { isAbortError } from "../providers/sse";
 import type { ChatMessage } from "../providers/types";
+import { addActivity, type ActivityEntry } from "../quota/dashboard";
 import { QuotaTracker } from "../quota/tracker";
 import { SpendTracker } from "../router/cost";
 import { completeOrder } from "../router/order";
 import { NoModelAvailableError, route, type PaidOffer } from "../router/router";
 import { relayFetch } from "../relay";
-import { chatStore, checksStore, keysStore, limitsStore, quotaStore, settingsStore, spendStore, type UiMessage } from "./store";
+import { activityStore, chatStore, checksStore, keysStore, limitsStore, quotaStore, settingsStore, spendStore, type UiMessage } from "./store";
 
 export const SYSTEM_PROMPT =
   "You are SynqAI, a helpful study assistant for students. Answer clearly and accurately. Use Markdown for structure and code.";
@@ -71,6 +72,7 @@ export function useChat() {
     const tracker = new QuotaTracker({ state: quotaStore.get() ?? undefined, catalog });
     const spend = new SpendTracker({ state: spendStore.get() ?? undefined });
     const settings = settingsStore.get();
+    const activity: ActivityEntry[] = [];
 
     try {
       for await (const event of route(
@@ -100,12 +102,21 @@ export function useChat() {
         } else if (event.type === "text") {
           update((r) => ({ ...r, content: r.content + event.text }));
         } else if (event.type === "fallback") {
+          activity.push({ t: Date.now(), provider: event.provider, model: event.model, outcome: "switched", reason: event.reason });
           update((r) => ({
             ...r,
             content: event.discardText ? "" : r.content,
             meta: { ...r.meta!, switches: [...r.meta!.switches, { provider: event.provider, model: event.model, reason: event.reason }] },
           }));
         } else if (event.type === "done") {
+          activity.push({
+            t: Date.now(),
+            provider: event.provider,
+            model: event.model,
+            outcome: "answered",
+            tokens: event.usage.inputTokens + event.usage.outputTokens,
+            costUsd: event.costUsd,
+          });
           update((r) => ({
             ...r,
             meta: { ...r.meta!, status: "done", usage: event.usage, usageEstimated: event.usageEstimated, costUsd: event.costUsd },
@@ -127,6 +138,7 @@ export function useChat() {
       setPendingPaid(null);
       quotaStore.set(tracker.getState());
       spendStore.set(spend.getState());
+      if (activity.length > 0) activityStore.set((log) => activity.reduce((acc, e) => addActivity(acc, e), log));
       chatStore.set((prev) => [...prev, reply]);
       setLive(null);
     }

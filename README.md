@@ -54,6 +54,15 @@ Free catalogs change constantly. While building this, NVIDIA retired Llama 3.3 7
 
 Limits apply per model on some providers (Groq, Gemini) and per account on others (OpenRouter, NVIDIA), so each provider declares its `limitScope`. Free-tier numbers in [catalog.ts](src/lib/providers/catalog.ts) are editable estimates: counting only *predicts*, and the provider's response decides.
 
+### Quota dashboard
+
+`/dashboard` shows what the tracker knows, worked out by pure functions in [src/lib/quota/dashboard.ts](src/lib/quota/dashboard.ts):
+
+- **Headline numbers**: models ready now, free requests left today (added up across keys; shown as "at least" when a provider has no daily limit), switches in the last 24 hours, and paid spend this month
+- **A 24-hour chart** of answered requests per hour, stacked by provider. Hand-drawn SVG with a hover tooltip, a legend and a table view. Each provider keeps one colour from a palette checked for colour-blind separation, with lighter steps for the light themes and darker ones for Midnight
+- **One card per free allowance**, with a meter for each limit and when the oldest use leaves the window. A resting model has a "Try it now" button; a rejected key links to setup
+- **Recent activity**: every answer and every switch, kept in a small log in the browser
+
 ### Routing
 
 [src/lib/router/router.ts](src/lib/router/router.ts) sends each chat turn to the best available model:
@@ -66,7 +75,7 @@ When a model fails, the router records why, tells the UI (and whether to clear a
 
 ### Privacy: the relay
 
-The router runs **in the browser**, so keys, chats, quota and spend never leave the student's device. Some providers block direct browser calls (CORS), so requests go through [/api/relay](src/app/api/relay/[provider]/[...path]/route.ts), which forwards them unchanged and streams the reply back. The relay stores and logs nothing, forwards only the headers the provider needs (never cookies), and only allows the nine provider APIs and their chat and model-list endpoints, so it can't be used as an open proxy.
+The router runs **in the browser**, so keys, chats, quota and spend never leave the student's device. Some providers block direct browser calls (CORS), so requests go through [/api/relay](src/app/api/relay/[provider]/[...path]/route.ts), which forwards them unchanged and streams the reply back. The relay stores and logs nothing, forwards only the headers the provider needs (never cookies), and only allows the eight provider APIs and their chat and model-list endpoints, so it can't be used as an open proxy.
 
 ### Themes
 

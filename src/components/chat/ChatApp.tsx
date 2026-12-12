@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { Logo } from "@/components/Logo";
+import { NavLinks } from "@/components/NavLinks";
 import { ThemeSwitcher } from "@/components/ThemeSwitcher";
 import { chatStore, keysStore, useStore } from "@/lib/client/store";
 import { useChat } from "@/lib/client/use-chat";
@@ -57,22 +58,7 @@ export function ChatApp() {
               </svg>
             </button>
           )}
-          <Link
-            href="/settings"
-            aria-label="Settings"
-            title="Settings"
-            className="rounded-full p-2 text-muted transition hover:bg-surface-2 hover:text-text"
-          >
-            <svg viewBox="0 0 20 20" className="size-5" aria-hidden="true">
-              <path
-                d="M10 12.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5zM16.2 11.6l1.3 1-1.5 2.6-1.6-.5a6 6 0 01-1.6.9L12.5 18h-3l-.3-1.4a6 6 0 01-1.6-.9l-1.6.5-1.5-2.6 1.3-1a6 6 0 010-1.8l-1.3-1L6 7.2l1.6.5a6 6 0 011.6-.9L9.5 5h3l.3 1.4a6 6 0 011.6.9l1.6-.5 1.5 2.6-1.3 1a6 6 0 010 1.8z"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.6"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </Link>
+          <NavLinks />
         </div>
       </header>
 

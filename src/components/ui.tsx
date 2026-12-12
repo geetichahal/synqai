@@ -2,18 +2,20 @@
 /** Small shared pieces for the setup and settings pages. */
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
+import { NavLinks } from "@/components/NavLinks";
 import { ThemeSwitcher } from "@/components/ThemeSwitcher";
 
-export function PageShell({ children }: { children: React.ReactNode }) {
+export function PageShell({ children, wide }: { children: React.ReactNode; wide?: boolean }) {
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-20 border-b-[length:var(--border-width)] border-line bg-bg/80 backdrop-blur-md">
-        <div className="mx-auto flex max-w-4xl items-center gap-3 px-4 py-3">
+        <div className={`mx-auto flex items-center gap-1.5 px-3 py-3 sm:gap-3 sm:px-4 ${wide ? "max-w-5xl" : "max-w-4xl"}`}>
           <Link href="/chat" aria-label="SynqAI chat">
             <Logo />
           </Link>
           <div className="flex-1" />
           <ThemeSwitcher />
+          <NavLinks />
           <Link
             href="/chat"
             className="rounded-full border-theme bg-surface px-3 py-1.5 text-sm font-medium shadow-theme transition hover:shadow-glow"
@@ -22,7 +24,7 @@ export function PageShell({ children }: { children: React.ReactNode }) {
           </Link>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">{children}</main>
+      <main className={`mx-auto w-full flex-1 px-4 py-8 ${wide ? "max-w-5xl" : "max-w-3xl"}`}>{children}</main>
     </div>
   );
 }
