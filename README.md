@@ -201,6 +201,8 @@ Everything already stays in the browser, so other visitors never see your chats.
 - **No reset email**, because nobody else has the password: forgetting it means erasing this device's SynqAI data and starting again. Settings can change the password (everything is re-encrypted) or delete the account.
 - It's optional: "Use without a password" keeps the app working as before.
 
+![The log-in page, Pop theme: the password unlocks chats and keys encrypted on this device](docs/images/login.png)
+
 ### Privacy: the relay
 
 The router runs **in the browser**, so keys, chats, memory, quota and spend never leave the student's device except as the request to the chosen provider. Some providers block direct browser calls (CORS), so requests go through [/api/relay](src/app/api/relay/[provider]/[...path]/route.ts), which forwards them unchanged and streams the reply back. The relay stores and logs nothing, forwards only the headers the provider needs (never cookies), and only allows the eight provider APIs and their chat and model-list endpoints, so it can't be used as an open proxy. `/privacy` lists everything that is stored and where.
