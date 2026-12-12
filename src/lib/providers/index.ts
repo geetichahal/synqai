@@ -3,6 +3,7 @@
  * and never needs to know which API family the provider belongs to.
  */
 import { createAnthropicAdapter } from "./anthropic";
+import { BASE_URLS } from "./endpoints";
 import { createGeminiAdapter } from "./gemini";
 import type { FetchFn } from "./http";
 import { createOpenAICompatibleAdapter, type OpenAICompatibleOptions } from "./openai-compatible";
@@ -11,16 +12,16 @@ import type { ProviderAdapter, ProviderId } from "./types";
 type CompatibleId = Exclude<ProviderId, "gemini" | "anthropic">;
 
 export const OPENAI_COMPATIBLE: Record<CompatibleId, Omit<OpenAICompatibleOptions, "id" | "fetchFn">> = {
-  groq: { baseUrl: "https://api.groq.com/openai/v1" },
-  nvidia: { baseUrl: "https://integrate.api.nvidia.com/v1" },
-  github: { baseUrl: "https://models.github.ai/inference" },
+  groq: { baseUrl: BASE_URLS.groq },
+  nvidia: { baseUrl: BASE_URLS.nvidia },
+  github: { baseUrl: BASE_URLS.github },
   openrouter: {
-    baseUrl: "https://openrouter.ai/api/v1",
+    baseUrl: BASE_URLS.openrouter,
     extraHeaders: { "x-title": "SynqAI" }, // app name shown in the user's OpenRouter activity
   },
-  cerebras: { baseUrl: "https://api.cerebras.ai/v1" },
-  mistral: { baseUrl: "https://api.mistral.ai/v1", requestUsage: false },
-  openai: { baseUrl: "https://api.openai.com/v1", maxTokensParam: "max_completion_tokens" },
+  cerebras: { baseUrl: BASE_URLS.cerebras },
+  mistral: { baseUrl: BASE_URLS.mistral, requestUsage: false },
+  openai: { baseUrl: BASE_URLS.openai, maxTokensParam: "max_completion_tokens" },
 };
 
 export function createAdapter(id: ProviderId, fetchFn?: FetchFn): ProviderAdapter {

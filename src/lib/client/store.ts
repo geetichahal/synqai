@@ -1,0 +1,114 @@
+/**
+ * Tiny localStorage-backed stores, read with React's useSyncExternalStore.
+ *
+ * Everything personal (keys, chats, quota, spend) is kept in the browser.
+ * The server renders with the defaults, and the browser fills in saved data
+ * after hydration, so server and client HTML always match.
+ */
+import { useSyncExternalStore } from "react";
+import type { ProviderId } from "../providers/types";
+import type { TrackerState } from "../quota/tracker";
+import type { SpendState } from "../router/cost";
+import type { ModelRef, PaidSettings, RouteMode } from "../router/router";
+
+export interface LocalStore<T> {
+  get(): T;
+  set(value: T | ((prev: T) => T)): void;
+  subscribe(listener: () => void): () => void;
+  getServerSnapshot(): T;
+}
+
+export function createLocalStore<T>(key: string, fallback: T): LocalStore<T> {
+  const listeners = new Set<() => void>();
+  let cachedRaw: string | null | undefined;
+  let cachedValue: T = fallback;
+
+  // Must return the same object until the stored text changes (useSyncExternalStore rule).
+  function get(): T {
+    const raw = localStorage.getItem(key);
+    if (raw !== cachedRaw) {
+      cachedRaw = raw;
+      try {
+        cachedValue = raw === null ? fallback : (JSON.parse(raw) as T);
+      } catch {
+        cachedValue = fallback;
+      }
+    }
+    return cachedValue;
+  }
+
+  return {
+    get,
+    set(value) {
+      const next = typeof value === "function" ? (value as (prev: T) => T)(get()) : value;
+      localStorage.setItem(key, JSON.stringify(next));
+      listeners.forEach((l) => l());
+    },
+    subscribe(listener) {
+      listeners.add(listener);
+      // Keep other open tabs in sync.
+      const onStorage = (e: StorageEvent) => {
+        if (e.key === key) listener();
+      };
+      window.addEventListener("storage", onStorage);
+      return () => {
+        listeners.delete(listener);
+        window.removeEventListener("storage", onStorage);
+      };
+    },
+    getServerSnapshot: () => fallback,
+  };
+}
+
+export function useStore<T>(store: LocalStore<T>): T {
+  return useSyncExternalStore(store.subscribe, store.get, store.getServerSnapshot);
+}
+
+// ---------- The app's stores ----------
+
+export type Keys = Partial<Record<ProviderId, string>>;
+
+export interface Settings {
+  mode: RouteMode;
+  paid: PaidSettings;
+  disabled: string[];
+  order?: ModelRef[];
+}
+
+export interface ReplyMeta {
+  provider?: ProviderId;
+  model?: string;
+  lane?: "free" | "paid";
+  /** "Gemini: rate limit reached", one per model that failed before this one answered. */
+  switches: { provider: ProviderId; model: string; reason: string }[];
+  droppedMessages?: number;
+  usage?: { inputTokens: number; outputTokens: number };
+  usageEstimated?: boolean;
+  costUsd?: number;
+  status: "streaming" | "done" | "stopped" | "error";
+  error?: string;
+  retryAt?: number;
+}
+
+export interface UiMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  createdAt: number;
+  meta?: ReplyMeta;
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  mode: { type: "auto" },
+  paid: { enabled: false, monthlyCapUsd: 2, approval: "ask" },
+  disabled: [],
+};
+
+const EMPTY_KEYS: Keys = {};
+const EMPTY_CHAT: UiMessage[] = [];
+
+export const keysStore = createLocalStore<Keys>("synqai:keys", EMPTY_KEYS);
+export const settingsStore = createLocalStore<Settings>("synqai:settings", DEFAULT_SETTINGS);
+export const chatStore = createLocalStore<UiMessage[]>("synqai:chat", EMPTY_CHAT);
+export const quotaStore = createLocalStore<TrackerState | null>("synqai:quota", null);
+export const spendStore = createLocalStore<SpendState | null>("synqai:spend", null);

@@ -9,10 +9,10 @@
  */
 import { classifyHttpError, ProviderError } from "./errors";
 import { parseChunk, postForStream, type FetchFn } from "./http";
+import { BASE_URLS } from "./endpoints";
 import { readSse } from "./sse";
 import type { ChatMessage, ProviderAdapter, Usage } from "./types";
 
-const BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
 
 interface GeminiChunk {
   candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[];
@@ -44,7 +44,7 @@ export function createGeminiAdapter(fetchFn: FetchFn = (...args) => fetch(...arg
       const model = request.model.replace(/^models\//, "");
       const res = await postForStream(
         fetchFn,
-        `${BASE_URL}/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`,
+        `${BASE_URLS.gemini}/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`,
         { "x-goog-api-key": apiKey },
         toGeminiBody(request.messages, request.maxOutputTokens),
         request.signal,

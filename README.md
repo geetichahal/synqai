@@ -53,6 +53,14 @@ Limits apply per model on some providers (Groq, Gemini) and per account on other
 
 When a model fails, the router records why, tells the UI (and whether to clear a half-finished reply), and moves on. Before each attempt the history is trimmed to fit that model's context window ([trim.ts](src/lib/router/trim.ts)). In *locked* mode the student's chosen model is used alone and its errors are shown, not hidden.
 
+### Privacy: the relay
+
+The router runs **in the browser**, so keys, chats, quota and spend never leave the student's device. Some providers block direct browser calls (CORS), so requests go through [/api/relay](src/app/api/relay/[provider]/[...path]/route.ts), which forwards them unchanged and streams the reply back. The relay stores and logs nothing, forwards only the headers the provider needs (never cookies), and only allows the nine provider APIs and their chat and model-list endpoints, so it can't be used as an open proxy.
+
+### Themes
+
+Midnight, Cloud and Pop are sets of CSS variables ([globals.css](src/app/globals.css)); components never use raw colours. A small script in `<head>` applies the saved theme (or the device's light/dark preference) before the first paint, so there is no flash of the wrong theme.
+
 ## Run locally
 
 ```bash

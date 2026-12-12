@@ -189,7 +189,7 @@ export async function* route(
         });
         paidApproved = (await deps.confirmPaid?.({ provider: p.provider, model: p.model, estimatedUsd, maxUsd, remainingUsd })) ?? false;
         if (!paidApproved) {
-          throw new NoModelAvailableError("paid_declined", "Free models are used up and the paid model was declined", retryAt, lastError);
+          throw new NoModelAvailableError("paid_declined", "No free model could answer, and the paid model was declined", retryAt, lastError);
         }
       }
       replyCostUsd = (u) => costUsd(pricing, u);
@@ -242,7 +242,7 @@ export async function* route(
     throw new NoModelAvailableError("all_failed", `Every available model failed. Last error: ${describe(lastError)}`, retryAt, lastError);
   }
   if (capBlocked) {
-    throw new NoModelAvailableError("cap_reached", "Free models are used up and this month's spending cap is reached", retryAt);
+    throw new NoModelAvailableError("cap_reached", "No free model could answer, and this month's spending cap is reached", retryAt);
   }
   throw new NoModelAvailableError("all_busy", "All models are resting for now", retryAt);
 }

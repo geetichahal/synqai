@@ -10,10 +10,10 @@
 import { classifyHttpError } from "./errors";
 import { parseChunk, postForStream, type FetchFn } from "./http";
 import { readAnthropicRateLimit } from "./ratelimit";
+import { BASE_URLS } from "./endpoints";
 import { readSse } from "./sse";
 import type { ChatMessage, ProviderAdapter } from "./types";
 
-const API_URL = "https://api.anthropic.com/v1/messages";
 const API_VERSION = "2023-06-01";
 export const DEFAULT_MAX_TOKENS = 4096;
 
@@ -54,7 +54,7 @@ export function createAnthropicAdapter(fetchFn: FetchFn = (...args) => fetch(...
     async *stream(request, apiKey) {
       const res = await postForStream(
         fetchFn,
-        API_URL,
+        `${BASE_URLS.anthropic}/messages`,
         { "x-api-key": apiKey, "anthropic-version": API_VERSION },
         toAnthropicBody(request.messages, request.model, request.maxOutputTokens),
         request.signal,
