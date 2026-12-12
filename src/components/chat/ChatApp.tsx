@@ -89,7 +89,7 @@ export function ChatApp() {
             </p>
           )}
           {hasKeys && <ComparePicker disabled={busy} />}
-          <Composer busy={busy} onSend={ask} onStop={stop} />
+          <Composer busy={busy} hasHistory={messages.length > 0} onSend={ask} onStop={stop} />
           <p className="mt-2 text-center text-[11px] text-muted">
             Free models can make mistakes. Your keys and chats stay in this browser.
           </p>
@@ -106,7 +106,7 @@ function EmptyState({ hasKeys, onPick }: { hasKeys: boolean; onPick: (t: string)
     <div className="animate-rise mx-auto max-w-xl pt-[12vh] text-center">
       <h1 className="font-display text-4xl font-bold tracking-tight sm:text-5xl">
         Every free AI.{" "}
-        <span className="bg-gradient-to-r from-accent to-accent-2 bg-clip-text text-transparent">One chat.</span>
+        <span className="whitespace-nowrap bg-gradient-to-r from-accent to-accent-2 bg-clip-text text-transparent">One chat.</span>
       </h1>
       <p className="mx-auto mt-4 max-w-md text-muted">
         When one model&apos;s free quota runs out, the next one takes over, and your conversation keeps going.

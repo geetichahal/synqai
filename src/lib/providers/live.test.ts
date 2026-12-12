@@ -117,3 +117,32 @@ describe.skipIf(!process.env.GEMINI_API_KEY)("live: key check with a real Gemini
     expect(models).toContain("gemini-3.5-flash-lite");
   });
 });
+
+// The prompt improver must rewrite, not answer, and keep the student's intent.
+describe.skipIf(!process.env.GEMINI_API_KEY)("live: prompt improver", () => {
+  for (const style of ["specific", "structured", "detailed"] as const) {
+    it(`rewrites a vague draft (${style})`, { timeout: 30_000 }, async () => {
+      const { buildImproveMessages, cleanImproved } = await import("../prompt/optimize");
+      const { createAdapter } = await import("./index");
+      const adapter = createAdapter("gemini");
+      let text = "";
+      for await (const e of adapter.stream(
+        {
+          model: process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite",
+          messages: buildImproveMessages("explain normalization", style),
+          maxOutputTokens: 600,
+        },
+        process.env.GEMINI_API_KEY!,
+      )) {
+        if (e.type === "text") text += e.text;
+      }
+      const out = cleanImproved(text);
+      console.log(`[improve:${style}]\n${out}\n`);
+      expect(out.toLowerCase()).toContain("normali");
+      expect(out.length).toBeGreaterThan("explain normalization".length);
+      // A rewrite stays a request; an answer would run long and define 1NF etc.
+      expect(out.length).toBeLessThan(1200);
+      expect(out).not.toMatch(/^(improved|rewritten) prompt/i);
+    });
+  }
+});

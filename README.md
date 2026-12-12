@@ -10,6 +10,7 @@ SynqAI is a chat app for students who don't want to pay for AI. You add your own
 
 - **Automatic switching** between free providers when a rate limit or daily quota is reached, with the conversation carried over and trimmed to fit each model's context window
 - **Manual model picker**: stay on *Auto*, or lock the chat to one model
+- **Prompt improver**: rewrite a vague question to be more specific, structured or detailed before sending it, with a gentle hint when a question looks unclear
 - **Compare mode**: send the same question to 2 or 3 free models and see their answers side by side, then choose which one the chat continues with
 - **Optional paid lane**: OpenAI and Claude keys are used only as a last resort, under a monthly spending cap you set
 - **Quota dashboard**: what's left on each provider, and paid spend so far
@@ -91,6 +92,12 @@ When a model fails, the router records why, tells the UI (and whether to clear a
 [src/lib/router/compare.ts](src/lib/router/compare.ts) sends one question to 2 or 3 models at once. Each model runs through the normal router, locked to that model, so quota counting, history trimming and error handling are exactly the same as a normal reply, and one model failing (or resting) only affects its own column. Answers stream in side by side (tabs on a phone) with their time and token counts. The conversation continues with the first answer to finish, and **Continue with this one** switches to another, so the next question builds on the answer the student chose.
 
 Only free models can be compared. The spending cap is checked before each paid request, and two or three paid requests running at the same moment could all pass that check together and go over it, so compare mode leaves the paid lane out. Every compared question uses quota on each model, and the picker says so.
+
+### Prompt improver
+
+The ✨ button in the message box rewrites the draft in one of three styles: **more specific** (topic, level, exact question), **structured** (goal, context, what to cover, format) or **more detailed** (depth, a worked example, common mistakes, a self-check). The prompt in [src/lib/prompt/optimize.ts](src/lib/prompt/optimize.ts) tells the model to rewrite, never answer, to keep the student's language and intent, and to add a `[placeholder]` instead of inventing details. The last few messages are included so "this" and "it" can be made concrete. The rewrite is shown as a suggestion: nothing is sent until the student chooses **Use this** (which puts it in the box to edit) or sends their own.
+
+It costs one free request through the normal router, never the paid lane, and appears on the quota dashboard. A cheap check with no AI (very short questions, a "this"/"it" with nothing before it, no clear ask) shows a hint after the student pauses typing; it never blocks sending.
 
 ### Privacy: the relay
 
