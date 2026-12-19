@@ -53,6 +53,7 @@ describe("classifyHttpError", () => {
       "This model's maximum context length is 8192 tokens",
       "prompt is too long: 210000 tokens > 200000 maximum",
       "Please reduce the length of the messages",
+      "The input token count (1250000) exceeds the maximum number of tokens allowed (1048576).",
     ];
     for (const body of bodies) {
       expect(classifyHttpError(400, body, noHeaders).kind).toBe("context_length");

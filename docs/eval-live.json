@@ -1,31 +1,31 @@
 {
-  "date": "2026-12-12",
+  "date": "2026-12-19",
   "model": "gemini-3.5-flash-lite",
   "questions": [
     {
       "ok": true,
-      "firstTokenMs": 911,
-      "totalMs": 1016
+      "firstTokenMs": 608,
+      "totalMs": 815
     },
     {
       "ok": true,
-      "firstTokenMs": 702,
-      "totalMs": 1278
+      "firstTokenMs": 392,
+      "totalMs": 1079
     },
     {
       "ok": true,
-      "firstTokenMs": 448,
-      "totalMs": 1020
+      "firstTokenMs": 431,
+      "totalMs": 1036
     },
     {
       "ok": true,
-      "firstTokenMs": 455,
-      "totalMs": 572
+      "firstTokenMs": 452,
+      "totalMs": 653
     },
     {
       "ok": true,
-      "firstTokenMs": 359,
-      "totalMs": 694
+      "firstTokenMs": 347,
+      "totalMs": 557
     }
   ],
   "switchAfterBadKey": {
@@ -42,6 +42,6 @@
   },
   "improver": {
     "ok": true,
-    "rewrite": "Could you explain database normalization, specifically the standard normal forms (1NF, 2NF, 3NF, and BCNF)? Please explain it at a student level with simple examples for [your course or database topic]."
+    "rewrite": "Can you explain database normalization, specifically the first three normal forms (1NF, 2NF, 3NF), at a level suitable for a [your course name] student? Please include a simple, step-by-step example showing how to normalize an unnormalized table."
   }
 }

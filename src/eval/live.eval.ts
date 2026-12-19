@@ -52,17 +52,22 @@ it.skipIf(!KEY)("live check against Gemini", { timeout: 180_000 }, async () => {
     improver: { ok: false, rewrite: "" },
   };
 
-  // 1. Study questions.
-  for (const q of [
-    "In two sentences: what is BCNF in databases?",
-    "What is the derivative of x^3 sin x? Show the steps briefly.",
-    "Explain TCP vs UDP in three bullet points.",
-    "Write a Python one-liner to reverse a string, with a one-line explanation.",
-    "Give one tip for remembering the stages of mitosis.",
-  ]) {
+  // 1. Study questions, each with facts a correct answer must contain (graded, not just "said something").
+  const QUESTIONS: { q: string; must: RegExp[] }[] = [
+    { q: "In two sentences: what is BCNF in databases?", must: [/boyce.?codd/i, /(determinant|candidate key|super ?key)/i] },
+    { q: "What is the derivative of x^3 sin x? Show the steps briefly.", must: [/product rule/i, /3x\^2sinx/, /x\^3cosx/] },
+    { q: "Explain TCP vs UDP in three bullet points.", must: [/connection/i, /reliab|guarantee/i] },
+    { q: "Write a Python one-liner to reverse a string, with a one-line explanation.", must: [/\[::-1\]/] },
+    { q: "What is 17 × 23? Reply with the number and one line of working.", must: [/\b391\b/] },
+  ];
+  for (const { q, must } of QUESTIONS) {
     try {
       const r = await ask([{ role: "system", content: SYSTEM }, { role: "user", content: q }]);
-      result.questions.push({ ok: r.text.trim().length > 20, firstTokenMs: r.firstTokenMs, totalMs: r.totalMs });
+      // Maths answers come as LaTeX or plain text: compare without spacing, braces, \cdot or brackets.
+      const flat = r.text.replace(/\\cdot|\\left|\\right|\\,|[\\{}*$\s·()]/g, "").replace(/²/g, "^2").replace(/³/g, "^3");
+      const missing = must.filter((re) => !re.test(r.text) && !re.test(flat));
+      if (missing.length) console.log(`[eval] "${q}" missed ${missing.map(String).join(", ")}\n${r.text.slice(0, 400)}`);
+      result.questions.push({ ok: missing.length === 0, firstTokenMs: r.firstTokenMs, totalMs: r.totalMs });
     } catch {
       result.questions.push({ ok: false, firstTokenMs: 0, totalMs: 0 });
     }

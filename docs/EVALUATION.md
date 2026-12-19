@@ -152,15 +152,15 @@ Three models the student likes 75%, 62% and 50% of the time, where the best one 
 
 ## 9. Live check
 
-Run on 2026-12-12 with a real Gemini key (`npm run eval:live`), model `gemini-3.5-flash-lite`. Small on purpose, to spend almost no quota.
+Run on 2026-12-19 with a real Gemini key (`npm run eval:live`), model `gemini-3.5-flash-lite`. Small on purpose, to spend almost no quota.
 
 | Check | Result |
 | --- | --- |
-| Study questions answered | 5/5, first words after 455 ms, full answer after 1,016 ms (medians) |
+| Study questions answered | 5/5, first words after 431 ms, full answer after 815 ms (medians) |
 | A rejected key: switches to the next model and answers | ✔ (Groq: API key was rejected, then Gemini answered) |
 | Answers from an attached file (a detail buried in 3 pages of notes) | ✔ "Your DBMS end-semester exam is in hall B-204." |
 | Memory: summary and facts from a chat, without the password in it | ✔ (2 facts) |
-| Prompt improver rewrites instead of answering | ✔ "Could you explain database normalization, specifically the standard normal forms (1NF, 2NF, 3NF, and BCNF)? Please expla…" |
+| Prompt improver rewrites instead of answering | ✔ "Can you explain database normalization, specifically the first three normal forms (1NF, 2NF, 3NF), at a level suitable f…" |
 
 ## What this doesn't show
 

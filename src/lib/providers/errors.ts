@@ -65,6 +65,8 @@ const CONTEXT_PATTERNS = [
   /prompt is too long/i,
   /input is too long/i,
   /reduce the length/i,
+  // Gemini: "The input token count (N) exceeds the maximum number of tokens allowed (M)."
+  /input token count .*exceeds the maximum/i,
 ];
 
 // Gemini answers a bad key with 400 + "API_KEY_INVALID", not 401.
