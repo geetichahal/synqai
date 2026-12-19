@@ -1,0 +1,23 @@
+/**
+ * GET: the signed-in student's account and all their data.
+ * DELETE: erase all their data (the account stays).
+ */
+import { currentUser, jsonError, sameOrigin } from "@/lib/server/guard";
+import { loadAll, removeAll } from "@/lib/server/user-data";
+
+const NO_STORE = { "cache-control": "no-store" };
+
+export async function GET(request: Request) {
+  const user = await currentUser(request);
+  if (!user) return jsonError(401, "Not signed in");
+  const data = await loadAll(user.id);
+  return Response.json({ user: { id: user.id, name: user.name, email: user.email }, data }, { headers: NO_STORE });
+}
+
+export async function DELETE(request: Request) {
+  if (!sameOrigin(request)) return jsonError(403, "Cross-site request refused");
+  const user = await currentUser(request);
+  if (!user) return jsonError(401, "Not signed in");
+  await removeAll(user.id);
+  return new Response(null, { status: 204, headers: NO_STORE });
+}
