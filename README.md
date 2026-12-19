@@ -269,10 +269,67 @@ Then sign up, confirm your email (the link is in `.data/outbox.jsonl` locally), 
 
 ## Deploy
 
-1. **Database.** Create a free Postgres database (for example Neon, from Vercel → Storage, which sets `DATABASE_URL` for you).
-2. **Email.** Any SMTP service. The simplest is a Gmail account with 2-step verification and an [app password](https://myaccount.google.com/apppasswords): `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465`, `SMTP_USER` your address, `SMTP_PASS` the app password, `MAIL_FROM="SynqAI <your address>"`.
-3. **Secrets.** Generate two with `openssl rand -base64 32`: `BETTER_AUTH_SECRET` and `DATA_ENCRYPTION_KEY`. Never change `DATA_ENCRYPTION_KEY` after launch, or saved data can't be read. Set `BETTER_AUTH_URL` to the site's address.
-4. Add all of these as Vercel environment variables (see [.env.example](.env.example)) and deploy. `npm run build` applies the database migrations before building.
+The live site runs on Vercel (free Hobby plan) with a Neon Postgres database and Gmail for the account emails. Every push to `main` deploys again.
+
+### 1. Database
+
+In the Vercel project, open **Storage** and connect a free **Neon** Postgres database. Neon adds `DATABASE_URL` (and a few related variables) to the project by itself. Check that `DATABASE_URL` is set for **Production**.
+
+There is nothing to run by hand: `npm run build` runs [scripts/migrate.mjs](scripts/migrate.mjs) first, which creates or updates the tables before Next.js builds.
+
+### 2. Email sender
+
+The confirmation and password-reset emails go out through any SMTP service. The simplest is a Gmail account kept just for the app (every student sees this address as the sender):
+
+1. Turn on **2-Step Verification** for that Google account.
+2. Create an app password at [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords). Google shows 16 letters in groups of four; use them **without the spaces**.
+
+Gmail allows about 500 emails a day, which is plenty for a class or a demo. For more, any SMTP provider (Brevo, Resend, Mailgun) works by changing the same variables.
+
+### 3. Secrets
+
+Run this twice in a terminal and keep the two results private:
+
+```bash
+openssl rand -base64 32
+```
+
+The first is `BETTER_AUTH_SECRET` (signs sessions), the second `DATA_ENCRYPTION_KEY` (encrypts each student's saved data). Never change `DATA_ENCRYPTION_KEY` after launch, or saved data can no longer be read.
+
+### 4. Environment variables
+
+In Vercel → the project → **Settings → Environment Variables**, add these for **Production** and **Preview**, with real values, not the placeholders from the example file:
+
+| Name | Value |
+|---|---|
+| `BETTER_AUTH_SECRET` | first `openssl` result |
+| `DATA_ENCRYPTION_KEY` | second `openssl` result |
+| `BETTER_AUTH_URL` | the site's main address, e.g. `https://synqai-nu.vercel.app` |
+| `SMTP_HOST` | `smtp.gmail.com` |
+| `SMTP_PORT` | `465` |
+| `SMTP_USER` | the full Gmail address |
+| `SMTP_PASS` | the 16-letter app password, no spaces |
+| `MAIL_FROM` | `SynqAI <the same Gmail address>` |
+
+The full list with comments is in [.env.example](.env.example). A running deployment only reads variables when it is built, so after adding or editing any of them, go to **Deployments → ⋯ → Redeploy**.
+
+### 5. Check it on the live site
+
+1. Open the main address (`BETTER_AUTH_URL`), sign up with a real inbox, and wait for "Confirm your email".
+2. Click the link. The device that opens the link is the one that gets signed in; on any other device, just log in with the same email and password.
+3. Log out, use **Forgot password**, and check that the reset email arrives too.
+
+### When something doesn't work
+
+Vercel → **Logs** shows every failure, and email failures are written as `[email] not sent: <reason>`. The ones met while setting up this site:
+
+| What you see | Cause | Fix |
+|---|---|---|
+| `535-5.7.8 Username and Password not accepted` | Gmail refused `SMTP_USER` / `SMTP_PASS`: a placeholder, a typo, spaces in the app password, or an app password from a different Google account | Make a new app password, paste it without spaces, check `SMTP_USER` is that same account, redeploy |
+| `BETTER_AUTH_SECRET should be at least 32 characters` / `appears low-entropy` | The secret is still placeholder text | Replace it with an `openssl rand -base64 32` result, redeploy |
+| `Invalid origin` | The request came from an address the app doesn't trust | It trusts `BETTER_AUTH_URL` and the addresses Vercel gives the same deployment ([auth.ts](src/lib/server/auth.ts)); check `BETTER_AUTH_URL` matches the site's address |
+| Sign-up succeeds, no `[email]` error, but nothing in the inbox | The email went out but landed elsewhere | Look in Spam. If you signed up with the sender Gmail itself, Gmail often files it only under **Sent**; its link works from there too |
+| No email at all for an address used before | A second sign-up with the same address doesn't send a new confirmation | Log in instead; an unconfirmed account gets a **Resend email** button |
 
 ## How it was built
 
