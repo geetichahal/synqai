@@ -15,70 +15,66 @@ const STORED: [string, string][] = [
   ["Activity", "The last 200 answers and switches, for the quota page."],
   ["Paid spend", "How much the paid lane has spent this month."],
   ["Settings", "Model order, limits you edited, paid-lane settings and your theme."],
-  ["Account", "If you sign up: your first name (optional), and your encryption key locked twice, once by your password and once by your recovery code. Never the password or the code themselves."],
+  ["Account", "Your name, your email address, and a scrypt hash of your password (never the password itself). Sessions record the browser and IP address they were made from, and expire after 7 days."],
 ];
 
 export default function PrivacyPage() {
   return (
     <>
       <SiteHeader />
-      <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-12">
-        <p className="text-sm font-semibold text-accent">Privacy</p>
-        <h1 className="mt-1 font-display text-4xl font-bold tracking-tight">Your keys and chats stay with you</h1>
-        <p className="mt-4 text-lg text-muted">
-          SynqAI has no server accounts and no database. Everything personal is saved in your own browser, locked with your password if you
-          set one, and the AI providers you choose answer your messages. Nobody else who visits the site can see your chats.
+      <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-14">
+        <p className="text-sm font-medium text-accent">Privacy</p>
+        <h1 className="mt-2 text-4xl font-semibold tracking-tight">Your workspace is yours alone</h1>
+        <p className="mt-4 text-lg leading-relaxed text-muted">
+          Your SynqAI account keeps your keys, chats and settings so they follow you to any device. They&apos;re encrypted before they&apos;re
+          stored, only returned to you after you log in, and you can download or delete them at any time.
         </p>
 
-        <H2>What is saved, and where</H2>
-        <p className="text-muted">All of this lives in your browser&apos;s local storage, on your device:</p>
-        <dl className="mt-4 divide-y divide-grid rounded-theme border-theme bg-surface shadow-theme">
+        <H2>What is saved</H2>
+        <p className="text-muted">Saved to your account in SynqAI&apos;s database (only your theme stays in your browser):</p>
+        <dl className="mt-4 divide-y divide-grid rounded-theme border-theme bg-surface">
           {STORED.map(([k, v]) => (
             <div key={k} className="grid gap-1 px-5 py-3 sm:grid-cols-[10rem_1fr]">
-              <dt className="font-semibold">{k}</dt>
+              <dt className="font-medium">{k}</dt>
               <dd className="text-sm text-muted">{v}</dd>
             </div>
           ))}
         </dl>
         <p className="mt-3 text-sm text-muted">
-          It doesn&apos;t sync between devices. Delete it any time in{" "}
+          Download a copy or erase it any time in{" "}
           <Link href="/settings#data" className="underline underline-offset-4 hover:text-text">
-            Settings → Data
+            Settings → Your data
           </Link>
-          , or by clearing this site&apos;s data in your browser. Without a password, anyone who uses this browser profile can open the app and
-          see it. With one, it&apos;s encrypted (everything above except your theme and first name).
+          . Deleting your account removes everything above straight away.
         </p>
 
-        <H2 id="account">Your account and password</H2>
+        <H2 id="account">How your account is protected</H2>
         <ul className="list-disc space-y-2 pl-5 text-muted">
           <li>
-            Signing up creates a password lock <strong className="text-text">on this device only</strong>. There&apos;s no email and nothing is sent
-            to a server, so the account doesn&apos;t sync: on another device, you sign up there.
+            Every request for your data is checked against your login session, and the database is only ever asked for{" "}
+            <strong className="text-text">your own</strong> rows. No other account can read them.
           </li>
           <li>
-            Your keys, chats, memory, usage and settings are encrypted with a random key (AES-256-GCM) before they&apos;re saved. That key is only
-            ever saved locked: once with your password (stretched with PBKDF2, 600,000 rounds of SHA-256) and once with your recovery code. The
-            password and the code are never stored or sent anywhere.
+            Your data is encrypted at rest with AES-256-GCM, using a key kept separately from the database. Each item is also tied to your
+            account, so it can&apos;t be read as anyone else&apos;s, even by copying it inside the database.
           </li>
           <li>
-            SynqAI locks itself after 30 minutes without use, or when you press the lock button. If you tick &ldquo;keep me logged in&rdquo;, the
-            key is kept in this browser (it can&apos;t be copied out) for up to 7 days, so don&apos;t tick it on a shared computer.
+            Passwords are stored only as salted scrypt hashes. Log-in, sign-up and reset attempts are rate-limited, and the session cookie is
+            HTTP-only and secure, so page scripts can&apos;t read it.
           </li>
           <li>
-            There&apos;s no reset email, because nobody else has your password, including us. Instead, signing up gives you a{" "}
-            <strong className="text-text">recovery code</strong> to save: if you forget your password, it sets a new one and keeps your data. Lose
-            both, and the only way back in is to erase SynqAI&apos;s data on this device and start again. Keep the code private: with it and this
-            device, anyone can open your data.
+            You confirm your email before your account can be used. Forgot your password? We email a reset link that works once, within an
+            hour; resetting signs you out everywhere else.
           </li>
           <li>
-            The lock protects your data on this device. Once you send a message, it goes to the AI provider as described below, the same as
-            without a password.
+            Encryption at rest protects against a leaked copy of the database. SynqAI&apos;s server can still read your data while handling your
+            requests (to save and return it), so keep secrets out of your chats, as with any online service.
           </li>
         </ul>
 
         <H2>How a message travels</H2>
         <ol className="list-decimal space-y-2 pl-5 text-muted">
-          <li>The router runs in your browser and picks a model with free quota left.</li>
+          <li>The router runs in the app on your device and picks a model with free quota left.</li>
           <li>
             Your browser sends the conversation and that provider&apos;s key to SynqAI&apos;s relay, because some providers don&apos;t accept calls
             straight from a web page.
@@ -115,14 +111,14 @@ export default function PrivacyPage() {
         </p>
 
         <H2>No tracking</H2>
-        <p className="text-muted">SynqAI has no ads, no analytics and no tracking cookies.</p>
+        <p className="text-muted">SynqAI has no ads, no analytics and no tracking cookies. The only cookie is your login session.</p>
 
         <div className="mt-12">
           <Link
-            href="/setup"
-            className="inline-block rounded-full border-theme bg-accent px-6 py-3 font-semibold text-on-accent shadow-glow transition hover:scale-[1.03]"
+            href="/signup"
+            className="inline-flex h-10 items-center rounded-lg bg-accent px-5 text-sm font-medium text-on-accent transition hover:opacity-90"
           >
-            Add your first key →
+            Create your account
           </Link>
         </div>
       </main>
@@ -133,7 +129,7 @@ export default function PrivacyPage() {
 
 function H2({ children, id }: { children: React.ReactNode; id?: string }) {
   return (
-    <h2 id={id} className="mb-3 mt-10 scroll-mt-24 font-display text-2xl font-bold">
+    <h2 id={id} className="mb-3 mt-12 scroll-mt-24 text-xl font-semibold tracking-tight">
       {children}
     </h2>
   );

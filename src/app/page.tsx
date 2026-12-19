@@ -25,7 +25,7 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
   },
   {
     q: "Can I see my chats or keys anywhere else?",
-    a: "No, and nobody else who visits SynqAI can see them. They are saved only in the browser you use, and SynqAI has no server accounts or database. Sign up to lock them with a password: they're then encrypted on your device. That also means they don't sync between devices, and a forgotten password is replaced with the recovery code you get when you sign up.",
+    a: "Only you can. They're saved to your SynqAI account, encrypted at rest, and every request for them is checked against your login, so no other account can read them. They follow you to any device you log in on, and you can download or delete them at any time in Settings. Forgot your password? Reset it from the link we email you.",
   },
   {
     q: "Should I paste private things into it?",
@@ -33,7 +33,7 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
   },
   {
     q: "Can I install it like an app?",
-    a: "Yes. In Chrome or Edge on a laptop or Android, use the “Install app” button (or the install icon in the address bar). On an iPhone or iPad, open SynqAI in Safari, tap Share, then “Add to Home Screen”. The installed app opens without internet too, with your saved chats; new answers need a connection.",
+    a: "Yes. In Chrome or Edge on a laptop or Android, use the “Install app” button (or the install icon in the address bar). On an iPhone or iPad, open SynqAI in Safari, tap Share, then “Add to Home Screen”. The installed app opens like any other app; it needs an internet connection to load your account and get answers.",
   },
   {
     q: "What if a free tier changes?",
@@ -76,7 +76,7 @@ export default function Home() {
               </a>
               <InstallButton className="rounded-full px-4 py-3 font-semibold text-muted transition hover:text-text" />
             </div>
-            <p className="mt-4 text-xs text-muted">Optional sign-up, no email. Your keys and chats stay in your browser, locked with your password.</p>
+            <p className="mt-4 text-xs text-muted">Free account with your email. Your keys and chats are private to you and sync across your devices.</p>
           </div>
           <HeroDemo />
         </section>
@@ -95,7 +95,7 @@ export default function Home() {
             <Node title="Your message" text="You ask, in one chat, like any AI app." />
             <Connector />
             <Node
-              title="The router, in your browser"
+              title="The router"
               text="Counts requests and tokens per minute and per day for every model, and listens when a provider says “slow down”."
               highlight
             />
@@ -146,12 +146,12 @@ export default function Home() {
         </Section>
 
         {/* Privacy */}
-        <Section id="privacy" eyebrow="Privacy" title="Your keys never leave your device">
+        <Section id="privacy" eyebrow="Privacy" title="Your workspace is yours alone">
           <div className="grid gap-3 md:grid-cols-3">
-            <Fact title="Saved in your browser" text="Keys, chats, quota and spending are stored on your device, and encrypted with your password once you sign up. No server accounts, no database." />
+            <Fact title="Private to your account" text="Keys, chats, quota and spending are saved to your account, encrypted at rest, and only ever returned to you after you log in." />
             <Fact
               title="A relay that keeps nothing"
-              text="Some providers block calls from browsers, so requests pass through a small relay that forwards them and stores or logs nothing."
+              text="Some providers block calls from browsers, so requests pass through a small relay that forwards them and doesn't store or log your messages or keys."
             />
             <Fact title="Only real AI APIs" text="The relay talks only to the eight providers' chat and model-list addresses, so it can't be used for anything else." />
           </div>

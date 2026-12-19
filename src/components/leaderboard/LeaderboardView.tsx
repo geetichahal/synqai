@@ -76,7 +76,7 @@ export function LeaderboardView() {
       <h1 className="font-display text-3xl font-bold tracking-tight">Leaderboard</h1>
       <p className="mt-1 max-w-2xl text-sm text-muted">
         Which models work best for you, from your own chats: your 👍 and 👎, the answers you pick in compare mode, how often a model fails,
-        and how fast it starts answering. Counted in this browser only.
+        and how fast it starts answering. Counted from your own chats only.
       </p>
 
       {now === 0 ? (

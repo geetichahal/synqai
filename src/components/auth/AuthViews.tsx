@@ -1,641 +1,480 @@
 "use client";
-/** Sign-up and log-in pages for the password lock on this device. */
+/**
+ * Sign-up, log-in, email confirmation, and password reset pages.
+ * The server (Better Auth, /api/auth/*) does the work; these are the forms.
+ */
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useId, useState, useSyncExternalStore } from "react";
-import { Logo, SyncMark } from "@/components/Logo";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
+import { Logo } from "@/components/Logo";
 import { ThemeSwitcher } from "@/components/ThemeSwitcher";
-import { buttonPrimary, inputClass } from "@/components/ui";
-import { STORE_KEYS } from "@/lib/client/store";
-import { eraseEverything, logIn, recoverWithCode, reloadTo, safeNext, signUp, skipPassword, useVault } from "@/lib/client/vault";
-import { normalizeRecoveryCode, passwordProblem, passwordStrength } from "@/lib/client/vault-crypto";
+import { buttonPrimary, buttonSecondary, inputClass, Notice, Spinner } from "@/components/ui";
+import { authClient, reload, safeNext, useAccount } from "@/lib/client/account";
 
-const noop = () => () => {};
-/** Whether this browser has SynqAI data from before signing up (it gets encrypted too). */
-const hasPlainData = () => STORE_KEYS.some((k) => k !== "synqai:settings" && localStorage.getItem(k) !== null);
-const nextPath = () => safeNext(new URLSearchParams(window.location.search).get("next"));
+const MIN_PASSWORD = 8;
+
+// ---------- Frame ----------
 
 function AuthShell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-dvh flex-col">
-      <header className="mx-auto flex w-full max-w-5xl items-center px-4 py-4">
-        <Link href="/" aria-label="SynqAI home">
-          <Logo />
-        </Link>
-        <div className="flex-1" />
-        <ThemeSwitcher />
-      </header>
-      <main className="mx-auto grid w-full max-w-5xl flex-1 items-center gap-10 px-4 pb-16 pt-4 md:grid-cols-[minmax(0,26rem)_1fr] md:gap-16">
-        {children}
-        <Protects />
-      </main>
+    <div className="grid min-h-dvh lg:grid-cols-[1fr_440px] xl:grid-cols-[1fr_520px]">
+      <div className="flex flex-col px-5 py-5 sm:px-8">
+        <div className="flex items-center justify-between">
+          <Link href="/" aria-label="SynqAI home">
+            <Logo />
+          </Link>
+          <ThemeSwitcher />
+        </div>
+        <main className="flex flex-1 items-center justify-center py-10">
+          <div className="w-full max-w-[380px]">{children}</div>
+        </main>
+        <p className="text-center text-xs text-muted">
+          <Link href="/privacy" className="hover:text-text">
+            Privacy
+          </Link>
+          <span className="mx-2">·</span>
+          <Link href="/" className="hover:text-text">
+            About SynqAI
+          </Link>
+        </p>
+      </div>
+      <aside className="hidden border-l-[length:var(--border-width)] border-line bg-surface lg:flex lg:flex-col lg:justify-center lg:px-12">
+        <p className="text-sm font-medium text-accent">One chat, every free model</p>
+        <p className="mt-3 text-2xl font-semibold leading-snug tracking-tight">When one AI runs out of free quota, the next one picks up the conversation.</p>
+        <ul className="mt-8 space-y-4 text-sm text-muted">
+          {[
+            ["Your own free keys", "Gemini, Groq, Cerebras, OpenRouter and more. Nothing to pay."],
+            ["Synced to your account", "Chats, keys and settings follow you to any device, encrypted at rest."],
+            ["Private by default", "Only you can open your workspace. Delete it any time."],
+          ].map(([t, d]) => (
+            <li key={t} className="flex gap-3">
+              <svg viewBox="0 0 20 20" className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M4.5 10.5l3.5 3.5 7.5-8" />
+              </svg>
+              <span>
+                <span className="font-medium text-text">{t}.</span> {d}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </aside>
     </div>
   );
 }
 
-function Card({ title, intro, children }: { title: string; intro?: React.ReactNode; children: React.ReactNode }) {
+function Heading({ title, sub }: { title: string; sub?: React.ReactNode }) {
   return (
-    <section className="animate-rise rounded-theme border-theme bg-surface p-6 shadow-theme sm:p-8">
-      <h1 className="font-display text-3xl font-bold tracking-tight">{title}</h1>
-      {intro && <p className="mt-2 text-sm text-muted">{intro}</p>}
-      <div className="mt-6">{children}</div>
-    </section>
+    <div className="mb-7">
+      <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+      {sub && <p className="mt-2 text-sm leading-relaxed text-muted">{sub}</p>}
+    </div>
   );
 }
 
-const PROTECTS = [
-  ["Encrypted on this device", "Your keys, chats, memory and usage are locked with AES-256. Without your password they're unreadable."],
-  ["Nothing leaves your browser", "No email, no server, no database. Your password is never saved or sent anywhere."],
-  ["Locks itself", "After 30 minutes without use, or whenever you press the lock button."],
-] as const;
-
-function Protects() {
-  return (
-    <aside className="hidden md:block">
-      <div className="relative mb-8 flex size-20 items-center justify-center rounded-theme border-theme bg-surface shadow-glow">
-        <svg viewBox="0 0 24 24" className="size-9 text-accent" aria-hidden="true">
-          <path d="M7 10V7a5 5 0 0110 0v3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-          <rect x="4.5" y="10" width="15" height="10.5" rx="2.5" fill="none" stroke="currentColor" strokeWidth="2" />
-          <circle cx="12" cy="15.2" r="1.6" fill="currentColor" />
-        </svg>
-      </div>
-      <h2 className="font-display text-2xl font-bold tracking-tight">Your account lives on this device</h2>
-      <ul className="mt-6 space-y-5">
-        {PROTECTS.map(([t, d]) => (
-          <li key={t} className="flex gap-3">
-            <span className="mt-1.5 size-2 shrink-0 rounded-full bg-accent" aria-hidden="true" />
-            <span>
-              <span className="font-semibold">{t}</span>
-              <span className="block text-sm text-muted">{d}</span>
-            </span>
-          </li>
-        ))}
-      </ul>
-      <p className="mt-8 text-sm text-muted">
-        It doesn&apos;t sync: on another device, you sign up there.{" "}
-        <Link href="/privacy#account" className="underline underline-offset-4 hover:text-text">
-          How it works
-        </Link>
-      </p>
-    </aside>
-  );
-}
-
-function PasswordField({
-  label,
-  value,
-  onChange,
-  autoComplete,
-  autoFocus,
-  describedBy,
-}: {
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-  autoComplete: "new-password" | "current-password";
-  autoFocus?: boolean;
-  describedBy?: string;
-}) {
-  const id = useId();
-  const [show, setShow] = useState(false);
+function Field({ label, id, hint, aside, ...input }: { label: string; id: string; hint?: string; aside?: React.ReactNode } & React.InputHTMLAttributes<HTMLInputElement>) {
   return (
     <div>
-      <label htmlFor={id} className="text-sm font-medium">
-        {label}
-      </label>
-      <div className="relative mt-1">
-        <input
-          id={id}
-          type={show ? "text" : "password"}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          autoComplete={autoComplete}
-          autoFocus={autoFocus}
-          aria-describedby={describedBy}
-          className={`${inputClass} pr-16`}
-          required
-        />
-        <button
-          type="button"
-          onClick={() => setShow((s) => !s)}
-          className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full px-2 py-1 text-xs font-medium text-muted hover:text-text"
-          aria-pressed={show}
-          aria-label={show ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
-        >
-          {show ? "Hide" : "Show"}
-        </button>
+      <div className="mb-1.5 flex items-center justify-between">
+        <label htmlFor={id} className="text-sm font-medium">
+          {label}
+        </label>
+        {aside}
       </div>
+      <input id={id} name={id} className={inputClass} aria-describedby={hint ? `${id}-hint` : undefined} {...input} />
+      {hint && (
+        <p id={`${id}-hint`} className="mt-1.5 text-xs text-muted">
+          {hint}
+        </p>
+      )}
     </div>
   );
 }
 
-function RememberBox({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
+function PasswordField(props: { label: string; id: string; value: string; onChange: (v: string) => void; autoComplete: string; hint?: string; aside?: React.ReactNode }) {
+  const [show, setShow] = useState(false);
   return (
-    <label className="flex items-start gap-2.5 text-sm">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 size-4 accent-[var(--accent)]" />
-      <span>
-        Keep me logged in on this device for 7 days
-        <span className="block text-xs text-muted">Otherwise SynqAI locks after 30 minutes without use. Don&apos;t tick this on a shared computer.</span>
-      </span>
-    </label>
-  );
-}
-
-const STRENGTH = [
-  { label: "Too weak", tone: "bg-danger", text: "text-danger" },
-  { label: "Okay", tone: "bg-warn", text: "text-warn" },
-  { label: "Good", tone: "bg-ok", text: "text-ok" },
-  { label: "Strong", tone: "bg-ok", text: "text-ok" },
-] as const;
-
-function StrengthMeter({ password, id }: { password: string; id: string }) {
-  const s = passwordStrength(password);
-  const filled = password ? Math.max(1, s) : 0; // weak: one red bar; strong: all three
-  return (
-    <div id={id} className="mt-2" aria-live="polite">
-      <div className="flex gap-1" aria-hidden="true">
-        {[0, 1, 2].map((i) => (
-          <span key={i} className={`h-1.5 flex-1 rounded-full ${i < filled ? STRENGTH[s].tone : "bg-surface-2"}`} />
-        ))}
-      </div>
-      <p className="mt-1 text-xs text-muted">
-        {password ? (
-          <>
-            Strength: <span className={`font-semibold ${STRENGTH[s].text}`}>{STRENGTH[s].label}</span>
-            {s < 2 && " · a longer phrase is easier to remember and harder to guess"}
-          </>
-        ) : (
-          "At least 8 characters. A short sentence works well."
-        )}
-      </p>
-    </div>
-  );
-}
-
-function Notice({ children, tone = "muted" }: { children: React.ReactNode; tone?: "muted" | "danger" }) {
-  return (
-    <p className={`rounded-[calc(var(--radius)-6px)] border-theme bg-surface-2 px-3 py-2 text-sm ${tone === "danger" ? "text-danger" : "text-muted"}`}>{children}</p>
-  );
-}
-
-function Working({ children }: { children: React.ReactNode }) {
-  return (
-    <span className="flex items-center justify-center gap-2">
-      <SyncMark className="size-4" spinning />
-      {children}
-    </span>
-  );
-}
-
-// ---------- Recovery code ----------
-
-/** Shown once after sign-up, a new code, or an older account's first log-in. */
-export function RecoveryCodeBox({ code, onDone, doneLabel }: { code: string; onDone: () => void; doneLabel: string }) {
-  const [saved, setSaved] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const download = () => {
-    const text = [
-      "SynqAI recovery code",
-      "",
-      code,
-      "",
-      "If you forget your SynqAI password, open the log-in page, choose",
-      '"Forgot your password?" and enter this code to set a new one.',
-      "It works only on the device where you created it.",
-      "",
-      "Keep it private: with this code and that device, anyone can open your SynqAI data.",
-      `Created ${new Date().toLocaleString()}`,
-    ].join("\n");
-    const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "synqai-recovery-code.txt";
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-  return (
-    <div className="space-y-4">
-      <p
-        aria-label={`Recovery code: ${code.split("").join(" ")}`}
-        className="select-all whitespace-nowrap rounded-[calc(var(--radius)-6px)] border-theme bg-surface-2 px-3 py-4 text-center font-mono text-[15px] font-semibold tracking-wide min-[400px]:text-base sm:text-lg"
+    <div className="relative">
+      <Field
+        label={props.label}
+        id={props.id}
+        hint={props.hint}
+        aside={props.aside}
+        type={show ? "text" : "password"}
+        required
+        value={props.value}
+        onChange={(e) => props.onChange(e.target.value)}
+        autoComplete={props.autoComplete}
+        style={{ paddingRight: "3.5rem" }}
+      />
+      <button
+        type="button"
+        onClick={() => setShow((s) => !s)}
+        aria-label={show ? "Hide password" : "Show password"}
+        className="absolute right-1.5 top-[31px] h-7 rounded-md px-2 text-xs font-medium text-muted hover:bg-surface-2 hover:text-text"
       >
-        {code}
-      </p>
-      <div className="flex gap-2">
-        <button
-          type="button"
-          className="flex-1 rounded-[calc(var(--radius)-4px)] border-theme bg-surface-2 px-3 py-2 text-sm font-medium transition hover:brightness-95"
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(code);
-              setCopied(true);
-            } catch {
-              setCopied(false);
-            }
-          }}
-        >
-          {copied ? "Copied ✓" : "Copy"}
-        </button>
-        <button
-          type="button"
-          className="flex-1 rounded-[calc(var(--radius)-4px)] border-theme bg-surface-2 px-3 py-2 text-sm font-medium transition hover:brightness-95"
-          onClick={download}
-        >
-          Download as a file
-        </button>
-      </div>
-      <Notice>
-        <strong className="text-text">This is your way back in if you forget your password.</strong> It won&apos;t be shown again. Keep it
-        somewhere safe and private: a notes app, a password manager or on paper.
-      </Notice>
-      <label className="flex items-start gap-2.5 text-sm">
-        <input type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} className="mt-0.5 size-4 accent-[var(--accent)]" />
-        I&apos;ve saved my recovery code
-      </label>
-      <button type="button" className={`${buttonPrimary} w-full py-2.5`} disabled={!saved} onClick={onDone}>
-        {doneLabel}
+        {show ? "Hide" : "Show"}
       </button>
     </div>
   );
 }
 
-function RecoveryShell({ title, intro, code, onDone }: { title: string; intro: string; code: string; onDone: () => void }) {
+function Submit({ busy, children }: { busy: boolean; children: React.ReactNode }) {
   return (
-    <AuthShell>
-      <Card title={title} intro={intro}>
-        <RecoveryCodeBox code={code} onDone={onDone} doneLabel="Continue →" />
-      </Card>
-    </AuthShell>
+    <button type="submit" disabled={busy} className={`${buttonPrimary} w-full`}>
+      {busy && <Spinner />}
+      {children}
+    </button>
+  );
+}
+
+/** Turns a Better Auth error into a sentence for the student. */
+function message(error: { status?: number; message?: string } | null | undefined, fallback: string): string {
+  if (!error) return fallback;
+  if (error.status === 429) return "Too many attempts. Wait a minute, then try again.";
+  if (!error.status) return "Couldn't reach SynqAI. Check your connection and try again.";
+  return error.message || fallback;
+}
+
+/** Already signed in on a sign-in page: go straight to the app. */
+function useSignedInRedirect(next: string) {
+  const { status } = useAccount();
+  const router = useRouter();
+  useEffect(() => {
+    if (status === "ready") router.replace(next);
+  }, [status, next, router]);
+}
+
+function useNext() {
+  return safeNext(useSearchParams().get("next"));
+}
+
+// ---------- Check your inbox (after sign-up, or log-in before confirming) ----------
+
+function CheckInbox({ email, next, intro }: { email: string; next: string; intro: string }) {
+  const [state, setState] = useState<"idle" | "busy" | "sent" | "error">("idle");
+  const [error, setError] = useState("");
+  const resend = async () => {
+    setState("busy");
+    const { error } = await authClient.sendVerificationEmail({ email, callbackURL: `/verify-email?next=${encodeURIComponent(next)}` });
+    if (error) {
+      setError(message(error, "Couldn't send the email."));
+      setState("error");
+    } else setState("sent");
+  };
+  return (
+    <div>
+      <div className="mb-6 flex size-11 items-center justify-center rounded-xl bg-accent-soft text-accent" aria-hidden="true">
+        <svg viewBox="0 0 20 20" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round">
+          <rect x="3" y="4.5" width="14" height="11" rx="2" />
+          <path d="M3.5 5.5L10 10.5l6.5-5" strokeLinecap="round" />
+        </svg>
+      </div>
+      <Heading
+        title="Check your inbox"
+        sub={
+          <>
+            {intro} <span className="font-medium text-text">{email}</span>. Open it and press <span className="font-medium text-text">Confirm email</span> to continue.
+          </>
+        }
+      />
+      <div className="space-y-3">
+        {state === "sent" && <Notice tone="ok">Sent again. It can take a minute, and may land in spam.</Notice>}
+        {state === "error" && <Notice tone="danger">{error}</Notice>}
+        <button type="button" className={`${buttonSecondary} w-full`} disabled={state === "busy"} onClick={resend}>
+          {state === "busy" && <Spinner />}
+          Resend the email
+        </button>
+        <p className="pt-2 text-center text-sm text-muted">
+          Wrong address?{" "}
+          <Link href="/signup" className="font-medium text-accent hover:underline">
+            Sign up again
+          </Link>
+        </p>
+      </div>
+    </div>
   );
 }
 
 // ---------- Sign up ----------
 
 export function SignupView() {
-  const { status } = useVault();
-  const router = useRouter();
+  const next = useNext();
+  useSignedInRedirect(next);
   const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [confirm, setConfirm] = useState("");
-  const [remember, setRemember] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [code, setCode] = useState<string | null>(null);
-  const hasData = useSyncExternalStore(noop, hasPlainData, () => false);
-  const strengthId = useId();
-
-  if (code) {
-    return (
-      <RecoveryShell
-        title="Save your recovery code"
-        intro="Your account is ready. If you ever forget your password, this code lets you set a new one without losing anything."
-        code={code}
-        onDone={() => router.replace(nextPath())}
-      />
-    );
-  }
-
-  if (status === "loading") {
-    return (
-      <AuthShell>
-        <Card title="Sign up">
-          <p className="text-muted">Checking…</p>
-        </Card>
-      </AuthShell>
-    );
-  }
-
-  if (status === "locked" || (status === "open" && !busy)) {
-    return (
-      <AuthShell>
-        <Card title="You already have an account" intro="This device already has a SynqAI password.">
-          <Link href={status === "open" ? "/chat" : "/login"} className={`${buttonPrimary} block text-center`}>
-            {status === "open" ? "Go to chat →" : "Log in →"}
-          </Link>
-        </Card>
-      </AuthShell>
-    );
-  }
+  const [error, setError] = useState("");
+  const [sentTo, setSentTo] = useState<string | null>(null);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const problem = passwordProblem(password, confirm);
-    if (problem) return setError(problem);
-    setError(null);
+    setError("");
+    if (!name.trim()) return setError("Enter your name.");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setError("Enter a valid email address.");
+    if (password.length < MIN_PASSWORD) return setError(`Use at least ${MIN_PASSWORD} characters for your password.`);
     setBusy(true);
-    try {
-      setCode(await signUp(password, name, remember));
-    } catch (err) {
-      setBusy(false);
-      setError(err instanceof Error ? err.message : "Couldn't create the account. Try again.");
-    }
+    const { error } = await authClient.signUp.email({
+      name: name.trim(),
+      email: email.trim(),
+      password,
+      callbackURL: `/verify-email?next=${encodeURIComponent(next)}`,
+    });
+    setBusy(false);
+    if (error) return setError(message(error, "Couldn't create the account."));
+    setSentTo(email.trim());
   };
 
   return (
     <AuthShell>
-      <Card
-        title={status === "skipped" ? "Add a password" : "Sign up"}
-        intro="Create a password for SynqAI on this device. No email needed: everything stays in your browser, encrypted."
-      >
-        <form onSubmit={submit} className="space-y-4" noValidate>
-          <div>
-            <label htmlFor="signup-name" className="text-sm font-medium">
-              Your first name <span className="font-normal text-muted">(optional)</span>
-            </label>
-            <input
-              id="signup-name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              autoComplete="given-name"
-              maxLength={40}
-              className={`${inputClass} mt-1`}
-              placeholder="For “Welcome back”"
-            />
-          </div>
-          <div>
-            <PasswordField label="Password" value={password} onChange={setPassword} autoComplete="new-password" describedBy={strengthId} />
-            <StrengthMeter password={password} id={strengthId} />
-          </div>
-          <PasswordField label="Confirm password" value={confirm} onChange={setConfirm} autoComplete="new-password" />
-          <RememberBox checked={remember} onChange={setRemember} />
-          {hasData && <Notice>You&apos;ve used SynqAI here before. Your keys, chats and memory will be encrypted too.</Notice>}
-          <Notice>
-            <strong className="text-text">No reset email.</strong> Next, you&apos;ll get a recovery code to save. It&apos;s the only way to set a
-            new password if you forget this one.
-          </Notice>
-          {error && (
-            <p role="alert" className="text-sm font-medium text-danger">
-              {error}
-            </p>
-          )}
-          <button type="submit" className={`${buttonPrimary} w-full py-2.5`} disabled={busy}>
-            {busy ? <Working>Encrypting…</Working> : status === "skipped" ? "Add password" : "Create account"}
-          </button>
-        </form>
-        <div className="mt-6 space-y-2 text-center text-sm text-muted">
-          <p>
-            Already signed up on this device?{" "}
-            <Link href="/login" className="font-medium text-accent underline-offset-4 hover:underline">
+      {sentTo ? (
+        <CheckInbox email={sentTo} next={next} intro="We sent a confirmation link to" />
+      ) : (
+        <>
+          <Heading title="Create your account" sub="Free. Bring your own free AI keys; we never charge you." />
+          <form onSubmit={submit} className="space-y-4" noValidate>
+            <Field label="Name" id="name" autoComplete="name" required value={name} onChange={(e) => setName(e.target.value)} placeholder="Asha" maxLength={80} />
+            <Field label="Email" id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@college.edu" />
+            <PasswordField label="Password" id="password" value={password} onChange={setPassword} autoComplete="new-password" hint={`At least ${MIN_PASSWORD} characters. A short phrase is easiest to remember.`} />
+            {error && <Notice tone="danger">{error}</Notice>}
+            <Submit busy={busy}>Create account</Submit>
+          </form>
+          <p className="mt-6 text-center text-sm text-muted">
+            Already have an account?{" "}
+            <Link href={`/login?next=${encodeURIComponent(next)}`} className="font-medium text-accent hover:underline">
               Log in
             </Link>
           </p>
-          <p>
-            <button
-              type="button"
-              className="underline underline-offset-4 hover:text-text"
-              onClick={() => {
-                skipPassword();
-                router.replace(nextPath());
-              }}
-            >
-              {status === "skipped" ? "Not now, back to the app" : "Use without a password"}
-            </button>
-          </p>
-        </div>
-      </Card>
+        </>
+      )}
     </AuthShell>
   );
 }
 
 // ---------- Log in ----------
 
-const quietButton = "rounded-[calc(var(--radius)-4px)] px-3 py-2 hover:text-text";
-const outlineButton = "flex-1 rounded-[calc(var(--radius)-4px)] border-theme bg-surface-2 px-3 py-2 font-medium transition hover:brightness-95";
-
 export function LoginView() {
-  const { status, name, hasRecovery } = useVault();
+  const next = useNext();
+  useSignedInRedirect(next);
   const router = useRouter();
+  const params = useSearchParams();
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [remember, setRemember] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [remember, setRemember] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [forgot, setForgot] = useState<"closed" | "open" | "code" | "erase">("closed");
-  const [code, setCode] = useState<string | null>(null);
-
-  // Already logged in (another tab, or a recovery just now): move on. A log-in from this form moves on itself.
-  useEffect(() => {
-    if (status === "open" && !busy && !code) router.replace(nextPath());
-  }, [status, busy, code, router]);
-
-  if (code) {
-    return (
-      <RecoveryShell
-        title="New: a recovery code"
-        intro="SynqAI now gives every account a recovery code. If you forget your password, it lets you set a new one without losing anything."
-        code={code}
-        onDone={() => router.replace(nextPath())}
-      />
-    );
-  }
-
-  if (status === "loading" || status === "open") {
-    return (
-      <AuthShell>
-        <Card title="Log in">
-          <p className="flex items-center gap-2 text-muted" role="status">
-            <SyncMark className="size-5" spinning /> {status === "open" ? "Logged in. Opening…" : "Checking…"}
-          </p>
-        </Card>
-      </AuthShell>
-    );
-  }
-
-  if (status === "none" || status === "skipped") {
-    return (
-      <AuthShell>
-        <Card
-          title={status === "none" ? "No account here yet" : "No password set"}
-          intro={
-            status === "none"
-              ? "Accounts live on each device, and this one doesn't have one yet."
-              : "You're using SynqAI on this device without a password."
-          }
-        >
-          <div className="space-y-3">
-            <Link href="/signup" className={`${buttonPrimary} block text-center`}>
-              {status === "none" ? "Sign up" : "Add a password"}
-            </Link>
-            {status === "skipped" && (
-              <Link href="/chat" className="block text-center text-sm text-muted underline underline-offset-4 hover:text-text">
-                Open the chat
-              </Link>
-            )}
-          </div>
-        </Card>
-      </AuthShell>
-    );
-  }
-
-  if (forgot === "code") {
-    return <RecoverView remember={remember} setRemember={setRemember} onBack={() => setForgot("open")} />;
-  }
+  const [error, setError] = useState("");
+  const [unverified, setUnverified] = useState<string | null>(null);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!password) return setError("Enter your password.");
-    setError(null);
+    setError("");
     setBusy(true);
-    try {
-      const result = await logIn(password, remember);
-      if (!result.ok) {
-        setBusy(false);
-        setError("That password isn't right. Check Caps Lock and try again.");
-      } else if (result.recoveryCode) {
-        setCode(result.recoveryCode); // an older account: show its new code first
-      } else {
-        router.replace(nextPath());
-      }
-    } catch (err) {
+    const { error } = await authClient.signIn.email({ email: email.trim(), password, rememberMe: remember });
+    if (error) {
       setBusy(false);
-      setError(err instanceof Error ? err.message : "Couldn't log in. Try again.");
+      if (error.status === 403) return setUnverified(email.trim());
+      if (error.status === 401) return setError("That email and password don't match an account.");
+      return setError(message(error, "Couldn't log in."));
     }
+    await reload();
+    router.replace(next);
   };
+
+  if (unverified) {
+    return (
+      <AuthShell>
+        <CheckInbox email={unverified} next={next} intro="Confirm your email first. We just sent a new link to" />
+      </AuthShell>
+    );
+  }
 
   return (
     <AuthShell>
-      <Card title={name ? `Welcome back, ${name}` : "Welcome back"} intro="Enter your password to unlock your chats and keys on this device.">
-        <form onSubmit={submit} className="space-y-4" noValidate>
-          <PasswordField label="Password" value={password} onChange={setPassword} autoComplete="current-password" autoFocus />
-          <RememberBox checked={remember} onChange={setRemember} />
-          {error && (
-            <p role="alert" className="text-sm font-medium text-danger">
-              {error}
-            </p>
-          )}
-          <button type="submit" className={`${buttonPrimary} w-full py-2.5`} disabled={busy}>
-            {busy ? <Working>Unlocking…</Working> : "Log in"}
-          </button>
-        </form>
-
-        <div className="mt-6 text-center text-sm text-muted">
-          {forgot === "closed" && (
-            <button type="button" className="underline underline-offset-4 hover:text-text" onClick={() => setForgot("open")}>
-              Forgot your password?
-            </button>
-          )}
-          {forgot === "open" && (
-            <div className="space-y-3 text-left">
-              {hasRecovery ? (
-                <>
-                  <Notice>
-                    Use the recovery code you saved when you signed up to set a new password. Your chats and keys stay as they are.
-                  </Notice>
-                  <button type="button" className={`${buttonPrimary} w-full`} onClick={() => setForgot("code")}>
-                    Use my recovery code
-                  </button>
-                </>
-              ) : (
-                <Notice>
-                  This account was made before recovery codes, and nobody else has your password, so it can&apos;t be reset. You&apos;ll get a
-                  recovery code the next time you log in.
-                </Notice>
-              )}
-              <div className="flex gap-2">
-                <button type="button" className={`${outlineButton} text-danger`} onClick={() => setForgot("erase")}>
-                  {hasRecovery ? "Lost the code too? Start again" : "Erase and start again"}
-                </button>
-                <button type="button" className={quietButton} onClick={() => setForgot("closed")}>
-                  Cancel
-                </button>
-              </div>
-            </div>
-          )}
-          {forgot === "erase" && (
-            <div className="space-y-3 text-left">
-              <Notice tone="danger">
-                This erases SynqAI&apos;s data on this device (keys, chats, memory, usage) so you can sign up again. It can&apos;t be undone.
-              </Notice>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  className="flex-1 rounded-[calc(var(--radius)-4px)] border-theme bg-danger px-3 py-2 font-semibold text-white"
-                  onClick={async () => {
-                    await eraseEverything();
-                    reloadTo("/signup");
-                  }}
-                >
-                  Yes, erase everything on this device
-                </button>
-                <button type="button" className={quietButton} onClick={() => setForgot("open")}>
-                  Back
-                </button>
-              </div>
-            </div>
-          )}
+      <Heading title="Welcome back" sub="Log in to your SynqAI workspace." />
+      {params.get("reset") === "1" && (
+        <div className="mb-4">
+          <Notice tone="ok">Password changed. Log in with your new password.</Notice>
         </div>
-      </Card>
+      )}
+      {params.get("deleted") === "1" && (
+        <div className="mb-4">
+          <Notice tone="ok">Your account and all its data were deleted.</Notice>
+        </div>
+      )}
+      <form onSubmit={submit} className="space-y-4">
+        <Field label="Email" id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@college.edu" />
+        <PasswordField
+          label="Password"
+          id="password"
+          value={password}
+          onChange={setPassword}
+          autoComplete="current-password"
+          aside={
+            <Link href="/forgot-password" className="text-xs font-medium text-accent hover:underline">
+              Forgot password?
+            </Link>
+          }
+        />
+        <label className="flex items-center gap-2.5 text-sm">
+          <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="size-4 accent-[var(--accent)]" />
+          Keep me logged in on this device
+        </label>
+        {error && <Notice tone="danger">{error}</Notice>}
+        <Submit busy={busy}>Log in</Submit>
+      </form>
+      <p className="mt-6 text-center text-sm text-muted">
+        New to SynqAI?{" "}
+        <Link href={`/signup?next=${encodeURIComponent(next)}`} className="font-medium text-accent hover:underline">
+          Create an account
+        </Link>
+      </p>
     </AuthShell>
   );
 }
 
-function RecoverView({ remember, setRemember, onBack }: { remember: boolean; setRemember: (v: boolean) => void; onBack: () => void }) {
-  const [code, setCode] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirm, setConfirm] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const strengthId = useId();
+// ---------- After the confirmation link ----------
 
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!normalizeRecoveryCode(code)) return setError("A recovery code has 20 letters and numbers, like K7QF-2M9X-….");
-    const problem = passwordProblem(password, confirm);
-    if (problem) return setError(problem);
-    setError(null);
-    setBusy(true);
-    try {
-      if (!(await recoverWithCode(code, password, remember))) {
-        setBusy(false);
-        setError("That recovery code isn't right. Check it and try again.");
-      }
-      // On success the page moves on by itself (status becomes open).
-    } catch (err) {
-      setBusy(false);
-      setError(err instanceof Error ? err.message : "Couldn't use the code. Try again.");
+export function VerifyEmailView() {
+  const params = useSearchParams();
+  const next = safeNext(params.get("next"));
+  const failed = params.get("error");
+  const router = useRouter();
+  const { status } = useAccount();
+  const [email, setEmail] = useState("");
+  const [sent, setSent] = useState(false);
+
+  useEffect(() => {
+    if (!failed && status === "ready") {
+      const t = setTimeout(() => router.replace(next), 900);
+      return () => clearTimeout(t);
     }
-  };
+  }, [failed, status, next, router]);
+
+  if (failed) {
+    return (
+      <AuthShell>
+        <Heading title="This link has expired" sub="Confirmation links work once, for 24 hours. Enter your email and we'll send a fresh one." />
+        <form
+          className="space-y-4"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            await authClient.sendVerificationEmail({ email: email.trim(), callbackURL: `/verify-email?next=${encodeURIComponent(next)}` });
+            setSent(true);
+          }}
+        >
+          <Field label="Email" id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          {sent && <Notice tone="ok">If that address has an unconfirmed account, a new link is on its way.</Notice>}
+          <Submit busy={false}>Send a new link</Submit>
+        </form>
+      </AuthShell>
+    );
+  }
 
   return (
     <AuthShell>
-      <Card title="Set a new password" intro="Enter the recovery code you saved, then choose a new password. Your chats and keys stay as they are.">
-        <form onSubmit={submit} className="space-y-4" noValidate>
-          <div>
-            <label htmlFor="recovery-code" className="text-sm font-medium">
-              Recovery code
-            </label>
-            <input
-              id="recovery-code"
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              autoComplete="off"
-              autoCapitalize="characters"
-              spellCheck={false}
-              autoFocus
-              placeholder="XXXX-XXXX-XXXX-XXXX-XXXX"
-              className={`${inputClass} mt-1 font-mono tracking-wider`}
-            />
-          </div>
-          <div>
-            <PasswordField label="New password" value={password} onChange={setPassword} autoComplete="new-password" describedBy={strengthId} />
-            <StrengthMeter password={password} id={strengthId} />
-          </div>
-          <PasswordField label="Confirm new password" value={confirm} onChange={setConfirm} autoComplete="new-password" />
-          <RememberBox checked={remember} onChange={setRemember} />
-          {error && (
-            <p role="alert" className="text-sm font-medium text-danger">
-              {error}
-            </p>
-          )}
-          <button type="submit" className={`${buttonPrimary} w-full py-2.5`} disabled={busy}>
-            {busy ? <Working>Unlocking…</Working> : "Set new password"}
-          </button>
+      <Heading
+        title={status === "loading" ? "Confirming…" : "Email confirmed"}
+        sub={status === "signed-out" ? "Your email is confirmed. Log in to continue." : "Opening your workspace…"}
+      />
+      {status === "signed-out" ? (
+        <Link href={`/login?next=${encodeURIComponent(next)}`} className={`${buttonPrimary} w-full`}>
+          Log in
+        </Link>
+      ) : (
+        <Spinner className="size-5 text-accent" />
+      )}
+    </AuthShell>
+  );
+}
+
+// ---------- Forgot / reset password ----------
+
+export function ForgotPasswordView() {
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState("");
+  return (
+    <AuthShell>
+      <Heading title="Reset your password" sub="Enter your account's email and we'll send you a link to choose a new password." />
+      {done ? (
+        <div className="space-y-4">
+          <Notice tone="ok">
+            If there&apos;s an account for <span className="font-medium">{email}</span>, a reset link is on its way. It works once and expires in 1 hour.
+          </Notice>
+          <Link href="/login" className={`${buttonSecondary} w-full`}>
+            Back to log in
+          </Link>
+        </div>
+      ) : (
+        <form
+          className="space-y-4"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setBusy(true);
+            setError("");
+            const { error } = await authClient.requestPasswordReset({ email: email.trim(), redirectTo: `${window.location.origin}/reset-password` });
+            setBusy(false);
+            if (error) setError(message(error, "Couldn't send the email."));
+            else setDone(true);
+          }}
+        >
+          <Field label="Email" id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@college.edu" />
+          {error && <Notice tone="danger">{error}</Notice>}
+          <Submit busy={busy}>Send reset link</Submit>
+          <p className="text-center text-sm text-muted">
+            <Link href="/login" className="font-medium text-accent hover:underline">
+              Back to log in
+            </Link>
+          </p>
         </form>
-        <p className="mt-6 text-center text-sm">
-          <button type="button" className="text-muted underline underline-offset-4 hover:text-text" onClick={onBack}>
-            Back
-          </button>
-        </p>
-      </Card>
+      )}
+    </AuthShell>
+  );
+}
+
+export function ResetPasswordView() {
+  const params = useSearchParams();
+  const token = params.get("token");
+  const router = useRouter();
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  if (!token || params.get("error")) {
+    return (
+      <AuthShell>
+        <Heading title="This link has expired" sub="Reset links work once, for 1 hour. Ask for a new one." />
+        <Link href="/forgot-password" className={`${buttonPrimary} w-full`}>
+          Send a new link
+        </Link>
+      </AuthShell>
+    );
+  }
+
+  return (
+    <AuthShell>
+      <Heading title="Choose a new password" sub="You'll be logged out on every device, then you can log in with the new password." />
+      <form
+        className="space-y-4"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setError("");
+          if (password.length < MIN_PASSWORD) return setError(`Use at least ${MIN_PASSWORD} characters.`);
+          if (password !== confirm) return setError("The two passwords don't match.");
+          setBusy(true);
+          const { error } = await authClient.resetPassword({ newPassword: password, token });
+          setBusy(false);
+          if (error) return setError(error.status === 400 ? "This link has expired or was already used. Ask for a new one." : message(error, "Couldn't change the password."));
+          router.replace("/login?reset=1");
+        }}
+      >
+        <PasswordField label="New password" id="new-password" value={password} onChange={setPassword} autoComplete="new-password" hint={`At least ${MIN_PASSWORD} characters.`} />
+        <PasswordField label="Confirm new password" id="confirm-password" value={confirm} onChange={setConfirm} autoComplete="new-password" />
+        {error && <Notice tone="danger">{error}</Notice>}
+        <Submit busy={busy}>Set new password</Submit>
+      </form>
     </AuthShell>
   );
 }

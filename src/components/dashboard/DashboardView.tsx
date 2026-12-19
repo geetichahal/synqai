@@ -48,7 +48,7 @@ export function DashboardView() {
     <PageShell wide>
       <h1 className="font-display text-3xl font-bold tracking-tight">Quota</h1>
       <p className="mt-1 max-w-2xl text-sm text-muted">
-        How much free AI you have left. Counted in this browser from your own chats, so a provider&apos;s numbers can differ a little.
+        How much free AI you have left. Counted from your own chats, so a provider&apos;s numbers can differ a little.
       </p>
 
       {now === 0 ? (

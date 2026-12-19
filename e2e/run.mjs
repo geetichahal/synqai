@@ -4,15 +4,17 @@
 //   npm run test:e2e                  (in another; tests http://localhost:3000)
 //   BASE_URL=https://synqai-nu.vercel.app npm run test:e2e
 //
-// Each suite uses a fresh browser profile and fake API keys; AI replies are faked,
-// so no real provider is called. Pass suite names to run only some: npm run test:e2e -- recovery
+// Each suite uses fresh browser profiles and fake API keys; AI replies are faked,
+// so no real provider is called. Accounts need the emails, so the app under test
+// must write them to .data/outbox.jsonl: a local server started with
+//   ALLOW_LOCAL_DB=1 MAIL_OUTBOX=1 npm start
+// Pass suite names to run only some: npm run test:e2e -- password
 import puppeteer from "puppeteer-core";
 import { BASE, chromePath } from "./helpers.mjs";
-import account from "./account.e2e.mjs";
-import recovery from "./recovery.e2e.mjs";
-import autolock from "./autolock.e2e.mjs";
+import accounts from "./accounts.e2e.mjs";
+import password from "./password.e2e.mjs";
 
-const SUITES = { account, recovery, autolock };
+const SUITES = { accounts, password };
 const wanted = process.argv.slice(2).filter((a) => a in SUITES);
 const names = wanted.length ? wanted : Object.keys(SUITES);
 

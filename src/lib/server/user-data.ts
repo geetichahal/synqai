@@ -10,7 +10,7 @@ import "server-only";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { isSyncName, type SyncName } from "../sync-names";
-import { db, dbReady } from "./db";
+import { getDb } from "./db";
 import { userData } from "./db/schema";
 
 const PREFIX = "enc1:";
@@ -51,7 +51,7 @@ export function decryptValue(userId: string, name: string, stored: string): stri
 
 /** All of a student's data, by name, as the JSON text each store saved. */
 export async function loadAll(userId: string): Promise<Partial<Record<SyncName, string>>> {
-  await dbReady;
+  const db = await getDb();
   const rows = await db.select().from(userData).where(eq(userData.userId, userId));
   const out: Partial<Record<SyncName, string>> = {};
   for (const row of rows) {
@@ -67,7 +67,7 @@ export async function loadAll(userId: string): Promise<Partial<Record<SyncName, 
 }
 
 export async function save(userId: string, name: SyncName, json: string): Promise<void> {
-  await dbReady;
+  const db = await getDb();
   const value = encryptValue(userId, name, json);
   await db
     .insert(userData)
@@ -76,11 +76,11 @@ export async function save(userId: string, name: SyncName, json: string): Promis
 }
 
 export async function remove(userId: string, name: SyncName): Promise<void> {
-  await dbReady;
+  const db = await getDb();
   await db.delete(userData).where(and(eq(userData.userId, userId), eq(userData.name, name)));
 }
 
 export async function removeAll(userId: string): Promise<void> {
-  await dbReady;
+  const db = await getDb();
   await db.delete(userData).where(eq(userData.userId, userId));
 }

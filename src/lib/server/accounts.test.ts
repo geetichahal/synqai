@@ -32,7 +32,7 @@ beforeAll(async () => {
     db: await import("./db"),
     schema: await import("./db/schema"),
   };
-  await r.db.dbReady;
+  await r.db.getDb();
 }, 60_000);
 
 /** A browser: keeps cookies between requests and always sends this site's Origin. */
@@ -72,6 +72,12 @@ function client(ip: string) {
   };
 }
 
+/** GET /api/data answers { user: null } when signed out. */
+const signedOut = async (c: { getData: () => Promise<Response> }) => {
+  const res = await c.getData();
+  return res.status === 200 && (await res.json()).user === null;
+};
+
 const flush = () => new Promise((res) => setTimeout(res, 50));
 const lastLinkTo = (email: string) => {
   const mail = sent.filter((m) => m.to === email).at(-1);
@@ -98,7 +104,7 @@ describe("accounts", () => {
     expect(res.status).toBe(200);
     await flush();
     expect(sent.at(-1)?.subject).toMatch(/Confirm your email/);
-    expect((await c.getData()).status).toBe(401);
+    expect(await signedOut(c)).toBe(true);
 
     const blocked = await c.auth("/sign-in/email", { email: "ravi@example.com", password: "long enough pw" });
     expect(blocked.status).toBe(403);
@@ -118,12 +124,12 @@ describe("accounts", () => {
     await verifiedUser("wrongpw@example.com", "10.0.0.3");
     const d = client("10.0.0.4");
     expect((await d.auth("/sign-in/email", { email: "wrongpw@example.com", password: "not the password" })).status).toBe(401);
-    expect((await d.getData()).status).toBe(401);
+    expect(await signedOut(d)).toBe(true);
   });
 
   it("never stores the password itself", async () => {
     await verifiedUser("hash@example.com", "10.0.0.5", "my secret phrase 9");
-    const rows = await r.db.db.select().from(r.schema.account);
+    const rows = await (await r.db.getDb()).select().from(r.schema.account);
     expect(rows.every((a) => !a.password?.includes("my secret phrase 9"))).toBe(true);
   });
 
@@ -131,7 +137,7 @@ describe("accounts", () => {
     const c = await verifiedUser("logout@example.com", "10.0.0.6");
     expect((await c.getData()).status).toBe(200);
     expect((await c.auth("/sign-out", {})).status).toBe(200);
-    expect((await c.getData()).status).toBe(401);
+    expect(await signedOut(c)).toBe(true);
   });
 
   it("resets a forgotten password with the emailed link, once, and signs out other devices", async () => {
@@ -148,7 +154,7 @@ describe("accounts", () => {
 
     expect((await c.auth("/reset-password", { newPassword: "new password 2", token })).status).toBe(200);
     expect((await c.auth("/reset-password", { newPassword: "another one 3", token })).status).toBe(400);
-    expect((await other.getData()).status).toBe(401);
+    expect(await signedOut(other)).toBe(true);
     expect((await c.auth("/sign-in/email", { email: "reset@example.com", password: "old password 1" })).status).toBe(401);
     expect((await c.auth("/sign-in/email", { email: "reset@example.com", password: "new password 2" })).status).toBe(200);
   });
@@ -187,7 +193,7 @@ describe("each student's data", () => {
   });
 
   it("is encrypted at rest and bound to its owner", async () => {
-    const rows = await r.db.db.select().from(r.schema.userData);
+    const rows = await (await r.db.getDb()).select().from(r.schema.userData);
     const disk = JSON.stringify(rows);
     expect(disk).not.toContain("gsk_SECRET_A");
     expect(disk).not.toContain("osmosis");
@@ -195,11 +201,11 @@ describe("each student's data", () => {
     // Copying a's encrypted chat into b's row must not make it readable as b's.
     const { userData } = r.schema;
     const { eq, and } = await import("drizzle-orm");
-    const users = await r.db.db.select().from(r.schema.user);
+    const users = await (await r.db.getDb()).select().from(r.schema.user);
     const aId = users.find((u) => u.email === "a@example.com")!.id;
     const bId = users.find((u) => u.email === "b@example.com")!.id;
-    const [aChat] = await r.db.db.select().from(userData).where(and(eq(userData.userId, aId), eq(userData.name, "chat")));
-    await r.db.db.update(userData).set({ value: aChat.value }).where(and(eq(userData.userId, bId), eq(userData.name, "chat")));
+    const [aChat] = await (await r.db.getDb()).select().from(userData).where(and(eq(userData.userId, aId), eq(userData.name, "chat")));
+    await (await r.db.getDb()).update(userData).set({ value: aChat.value }).where(and(eq(userData.userId, bId), eq(userData.name, "chat")));
     const { loadAll } = await import("./user-data");
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     expect((await loadAll(bId)).chat).toBeUndefined();
@@ -222,9 +228,9 @@ describe("each student's data", () => {
 
     await a.put("chat", [{ id: "2" }]);
     expect((await a.auth("/delete-user", { password: "delete me please" })).status).toBe(200);
-    expect((await a.getData()).status).toBe(401);
+    expect(await signedOut(a)).toBe(true);
     const { eq } = await import("drizzle-orm");
-    const left = await r.db.db.select().from(r.schema.user).where(eq(r.schema.user.email, "d@example.com"));
+    const left = await (await r.db.getDb()).select().from(r.schema.user).where(eq(r.schema.user.email, "d@example.com"));
     expect(left).toHaveLength(0);
   });
 });

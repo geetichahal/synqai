@@ -1,9 +1,6 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Logo } from "@/components/Logo";
-import { NavLinks } from "@/components/NavLinks";
-import { ThemeSwitcher } from "@/components/ThemeSwitcher";
 import { chatStore, keysStore, STORAGE_FULL_EVENT, useStore } from "@/lib/client/store";
 import { useChat } from "@/lib/client/use-chat";
 import type { FileText } from "@/lib/files/files";
@@ -67,30 +64,24 @@ export function ChatApp() {
   }, [all.length, live?.content, dockHeight]);
 
   return (
-    <div className="flex min-h-dvh flex-col">
-      <header className="sticky top-0 z-20 border-b-[length:var(--border-width)] border-line bg-bg/80 backdrop-blur-md">
-        <div className="mx-auto flex max-w-4xl items-center gap-1.5 px-3 py-3 sm:gap-3 sm:px-4">
-          <Link href="/" aria-label="SynqAI home">
-            <Logo />
-          </Link>
-          <div className="flex min-w-0 flex-1 justify-center">
+    <div className="flex min-h-[calc(100dvh-3.5rem)] flex-col md:min-h-dvh">
+      <header className="sticky top-14 z-20 border-b-[length:var(--border-width)] border-line bg-bg/90 backdrop-blur md:top-0">
+        <div className="mx-auto flex h-14 max-w-3xl items-center gap-2 px-4">
+          <div className="flex min-w-0 flex-1">
             <ModelPicker disabled={busy} />
           </div>
-          <ThemeSwitcher />
           {messages.length > 0 && (
             <button
               onClick={clear}
               disabled={busy}
-              title="New chat"
-              aria-label="New chat"
-              className="rounded-full p-2 text-muted transition hover:bg-surface-2 hover:text-text disabled:opacity-40"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border-theme bg-surface px-3 text-sm font-medium transition hover:bg-surface-2 disabled:opacity-40"
             >
-              <svg viewBox="0 0 20 20" className="size-5" aria-hidden="true">
+              <svg viewBox="0 0 20 20" className="size-4" aria-hidden="true">
                 <path d="M10 4v12M4 10h12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
               </svg>
+              New chat
             </button>
           )}
-          <NavLinks />
         </div>
       </header>
 
@@ -106,7 +97,7 @@ export function ChatApp() {
         )}
       </main>
 
-      <div ref={dockRef} className="fixed inset-x-0 bottom-0 z-10 bg-gradient-to-t from-bg via-bg/95 to-transparent pb-4 pt-8">
+      <div ref={dockRef} className="fixed inset-x-0 bottom-0 z-10 bg-gradient-to-t from-bg via-bg to-bg/0 pb-4 pt-6 md:left-60">
         <div className="mx-auto max-w-3xl px-4">
           <BudgetAlert />
           {!online && (
@@ -116,13 +107,13 @@ export function ChatApp() {
           )}
           {storageFull && (
             <p role="alert" className="mb-2 rounded-theme border-theme bg-surface px-4 py-2 text-xs text-warn shadow-theme">
-              This browser&apos;s storage is full, so the latest messages won&apos;t be kept after a reload. Start a new chat (+) to free space.
+              This chat is too big to save (large files). Start a new chat to keep saving.
             </p>
           )}
           {hasKeys && <ComparePicker disabled={busy} />}
           <Composer busy={busy} hasHistory={messages.length > 0} onSend={ask} onStop={stop} />
           <p className="mt-2 text-center text-[11px] text-muted">
-            Free models can make mistakes. Your keys and chats stay in this browser.
+            Free models can make mistakes. Your chats and keys are saved to your account.
           </p>
         </div>
       </div>
@@ -135,11 +126,11 @@ export function ChatApp() {
 function EmptyState({ hasKeys, onPick }: { hasKeys: boolean; onPick: (t: string) => void }) {
   return (
     <div className="animate-rise mx-auto max-w-xl pt-[12vh] text-center">
-      <h1 className="font-display text-4xl font-bold tracking-tight sm:text-5xl">
+      <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
         Every free AI.{" "}
-        <span className="whitespace-nowrap bg-gradient-to-r from-accent to-accent-2 bg-clip-text text-transparent">One chat.</span>
+        <span className="whitespace-nowrap text-accent">One chat.</span>
       </h1>
-      <p className="mx-auto mt-4 max-w-md text-muted">
+      <p className="mx-auto mt-3 max-w-md text-[15px] leading-relaxed text-muted">
         When one model&apos;s free quota runs out, the next one takes over, and your conversation keeps going.
       </p>
       {hasKeys ? (
@@ -148,7 +139,7 @@ function EmptyState({ hasKeys, onPick }: { hasKeys: boolean; onPick: (t: string)
             <button
               key={s}
               onClick={() => onPick(s)}
-              className="rounded-theme border-theme bg-surface px-4 py-3 text-left text-sm shadow-theme transition hover:-translate-y-0.5 hover:shadow-glow"
+              className="rounded-theme border-theme bg-surface px-4 py-3 text-left text-sm leading-snug transition hover:border-accent/40 hover:bg-surface-2"
             >
               {s}
             </button>
@@ -157,7 +148,7 @@ function EmptyState({ hasKeys, onPick }: { hasKeys: boolean; onPick: (t: string)
       ) : (
         <Link
           href="/setup"
-          className="mt-10 inline-block rounded-full border-theme bg-accent px-6 py-3 font-semibold text-on-accent shadow-glow transition hover:scale-105"
+          className="mt-8 inline-flex h-10 items-center rounded-lg bg-accent px-5 text-sm font-medium text-on-accent transition hover:opacity-90"
         >
           Add your first free key →
         </Link>

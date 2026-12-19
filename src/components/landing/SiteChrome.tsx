@@ -47,7 +47,7 @@ export function SiteFooter() {
         <div className="flex items-center gap-2">
           <Logo />
         </div>
-        <p className="sm:ml-4">Your keys and chats stay in your browser.</p>
+        <p className="sm:ml-4">Your keys and chats are private to your account.</p>
         <nav className="flex gap-5 sm:ml-auto">
           <Link href="/signup" className="hover:text-text">
             Sign up

@@ -1,9 +1,9 @@
 /**
- * Tiny localStorage-backed stores, read with React's useSyncExternalStore.
+ * Tiny stores for the student's data, read with React's useSyncExternalStore.
  *
- * Everything personal (keys, chats, quota, spend) is kept in the browser.
- * The server renders with the defaults, and the browser fills in saved data
- * after hydration, so server and client HTML always match.
+ * Everything personal (keys, chats, quota, spend) belongs to the signed-in
+ * account and is saved on the server. The server renders with the defaults,
+ * and the browser fills in the data after hydration, so the HTML always matches.
  */
 import { useSyncExternalStore } from "react";
 import type { KeyCheck } from "../providers/key-check";
@@ -17,7 +17,6 @@ import type { AlertsSeen } from "../router/budget";
 import type { TrackerState } from "../quota/tracker";
 import type { SpendState } from "../router/cost";
 import type { ModelRef, PaidSettings, RouteMode } from "../router/router";
-import { VAULT_META_KEY } from "./vault-crypto";
 
 export interface LocalStore<T> {
   get(): T;
@@ -26,14 +25,14 @@ export interface LocalStore<T> {
   getServerSnapshot(): T;
 }
 
-/** Fired when the browser's storage is full and a change couldn't be saved. */
+/** Fired when a change is too big to save to the account (a very long chat with big files). */
 export const STORAGE_FULL_EVENT = "synqai:storage-full";
 
 /**
- * Where stores read and write. Without a password: the browser's local storage.
- * With the password lock on: an in-memory copy, filled when the student logs in;
- * every change is handed to the lock (lib/client/vault.ts), which encrypts it
- * before it's saved. While locked the copy is empty, so pages see no data.
+ * Where stores read and write: an in-memory copy of the signed-in student's
+ * data, filled from their account when the app opens (lib/client/account.ts).
+ * Every change is handed to the account layer, which saves it to the server.
+ * Signed out, the copy is empty, so pages see no data.
  */
 export interface StorageBackend {
   getItem(key: string): string | null;
@@ -41,48 +40,35 @@ export interface StorageBackend {
   removeItem(key: string): void;
 }
 
-const plainBackend: StorageBackend = {
-  getItem: (k) => localStorage.getItem(k),
-  setItem: (k, v) => localStorage.setItem(k, v),
-  removeItem: (k) => localStorage.removeItem(k),
-};
-
-const decrypted = new Map<string, string>();
+const loaded = new Map<string, string>();
 let persist: ((key: string, value: string | null) => void) | null = null;
 
 const memoryBackend: StorageBackend = {
-  getItem: (k) => decrypted.get(k) ?? null,
+  getItem: (k) => loaded.get(k) ?? null,
   setItem: (k, v) => {
-    decrypted.set(k, v);
+    loaded.set(k, v);
     persist?.(k, v);
   },
   removeItem: (k) => {
-    decrypted.delete(k);
+    loaded.delete(k);
     persist?.(k, null);
   },
 };
 
-let backend: StorageBackend | null = null;
+const currentBackend = () => memoryBackend;
 
-function currentBackend(): StorageBackend {
-  // Decided on first use, before the lock's code has loaded: with a password, never read plain storage.
-  backend ??= localStorage.getItem(VAULT_META_KEY) ? memoryBackend : plainBackend;
-  return backend;
-}
-
-/** For the password lock only. */
-export const lockStorage = {
-  /** The decrypted copy of every store, by storage name. */
-  memory: decrypted,
-  /** Switch between plain storage and the encrypted copy, then refresh every store. */
-  useEncrypted(on: boolean, save: ((key: string, value: string | null) => void) | null) {
-    backend = on ? memoryBackend : plainBackend;
-    persist = on ? save : null;
+/** For the account layer only. */
+export const accountStorage = {
+  /** The loaded copy of every store, by storage name ("synqai:chat"…). */
+  memory: loaded,
+  /** Where changes go (null: nowhere, e.g. signed out). Refreshes every store. */
+  connect(save: ((key: string, value: string | null) => void) | null) {
+    persist = save;
     refreshAllStores();
   },
 };
 
-/** Storage names of every store, for encrypting existing data at sign-up. */
+/** Storage names of every store ("synqai:chat"…), for importing data saved in this browser before accounts. */
 export const STORE_KEYS: string[] = [];
 const refreshers = new Set<() => void>();
 
@@ -95,17 +81,12 @@ export function createLocalStore<T>(key: string, fallback: T): LocalStore<T> {
   const listeners = new Set<() => void>();
   let cachedRaw: string | null | undefined;
   let cachedValue: T = fallback;
-  // If the browser's storage is full, the latest value is kept here for this visit.
-  let unsaved: string | null = null;
   STORE_KEYS.push(key);
-  refreshers.add(() => {
-    unsaved = null;
-    listeners.forEach((l) => l());
-  });
+  refreshers.add(() => listeners.forEach((l) => l()));
 
   // Must return the same object until the stored text changes (useSyncExternalStore rule).
   function get(): T {
-    const raw = unsaved ?? currentBackend().getItem(key);
+    const raw = currentBackend().getItem(key);
     if (raw !== cachedRaw) {
       cachedRaw = raw;
       try {
@@ -122,26 +103,14 @@ export function createLocalStore<T>(key: string, fallback: T): LocalStore<T> {
     set(value) {
       const next = typeof value === "function" ? (value as (prev: T) => T)(get()) : value;
       const json = JSON.stringify(next);
-      try {
-        currentBackend().setItem(key, json);
-        unsaved = null;
-      } catch {
-        // Storage full (big files in a long chat): keep working, but it won't survive a reload.
-        unsaved = json;
-        window.dispatchEvent(new Event(STORAGE_FULL_EVENT));
-      }
+      currentBackend().setItem(key, json);
       listeners.forEach((l) => l());
     },
     subscribe(listener) {
       listeners.add(listener);
-      // Keep other open tabs in sync (the lock does this itself for encrypted data).
-      const onStorage = (e: StorageEvent) => {
-        if (e.key === key) listener();
-      };
-      window.addEventListener("storage", onStorage);
+      // Other tabs' changes arrive through the account layer, which refreshes every store.
       return () => {
         listeners.delete(listener);
-        window.removeEventListener("storage", onStorage);
       };
     },
     getServerSnapshot: () => fallback,

@@ -1,5 +1,5 @@
 /**
- * GET: the signed-in student's account and all their data.
+ * GET: the signed-in student's account and all their data ({ user: null } when signed out).
  * DELETE: erase all their data (the account stays).
  */
 import { currentUser, jsonError, sameOrigin } from "@/lib/server/guard";
@@ -9,7 +9,8 @@ const NO_STORE = { "cache-control": "no-store" };
 
 export async function GET(request: Request) {
   const user = await currentUser(request);
-  if (!user) return jsonError(401, "Not signed in");
+  // Signed out is a normal answer here (the app asks on every start), not an error.
+  if (!user) return Response.json({ user: null }, { headers: NO_STORE });
   const data = await loadAll(user.id);
   return Response.json({ user: { id: user.id, name: user.name, email: user.email }, data }, { headers: NO_STORE });
 }

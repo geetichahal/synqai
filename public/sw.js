@@ -1,14 +1,15 @@
 /*
- * SynqAI service worker: lets the installed app open without internet, showing
- * saved chats (they live in localStorage, not here).
+ * SynqAI service worker: makes the installed app's pages open quickly and
+ * show a friendly "can't reach SynqAI" screen without internet. Account data
+ * comes from /api/data and is never cached here.
  *
  * What it caches: the app's pages (the same HTML for everyone: nothing personal
  * is in them), and Next.js's static files.
- * What it never touches: /api/ (the relay). Keys and messages pass straight to
- * the network and are never stored here.
+ * What it never touches: /api/ (accounts, data and the relay). Keys and
+ * messages pass straight to the network and are never stored here.
  */
-const CACHE = "synqai-v4";
-const PAGES = ["/", "/chat", "/setup", "/settings", "/dashboard", "/memory", "/leaderboard", "/privacy", "/login", "/signup"];
+const CACHE = "synqai-v5";
+const PAGES = ["/", "/chat", "/setup", "/settings", "/dashboard", "/memory", "/leaderboard", "/privacy", "/login", "/signup", "/forgot-password", "/reset-password", "/verify-email"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

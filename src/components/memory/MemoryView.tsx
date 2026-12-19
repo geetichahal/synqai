@@ -29,7 +29,7 @@ export function MemoryView() {
       <h1 className="font-display text-3xl font-bold tracking-tight">Memory</h1>
       <p className="mt-2 text-sm text-muted">
         SynqAI keeps a short summary of long chats and a few notes about you, so whichever model answers next, on any provider, knows the
-        context without being sent the whole chat again. It&apos;s saved only in this browser and sent only to the model that answers.
+        context without being sent the whole chat again. It&apos;s saved privately to your account and sent only to the model that answers.
       </p>
 
       <div className="mt-6 flex items-center gap-4 rounded-theme border-theme bg-surface p-4 shadow-theme">

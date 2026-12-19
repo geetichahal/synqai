@@ -25,7 +25,7 @@ export function SetupView() {
         <h1 className="mt-2 font-display text-3xl font-bold tracking-tight sm:text-4xl">Add your free AI keys</h1>
         <p className="mt-3 max-w-xl text-muted">
           Each provider gives students a free allowance. Add one key to start; add more and SynqAI can keep going when one runs out.
-          Your keys are saved only in this browser.
+          Your keys are saved to your account, encrypted, and only sent to the provider they belong to.
         </p>
 
         <div className="mt-6 flex flex-wrap items-center gap-4 rounded-theme border-theme bg-surface p-4 shadow-theme">

@@ -1,8 +1,8 @@
 "use client";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { KeyCard } from "@/components/setup/KeyCard";
-import { Badge, buttonSecondary, inputClass, PageShell, Toggle } from "@/components/ui";
+import { Badge, buttonDanger, buttonGhost, buttonSecondary, inputClass, PageHeader, PageShell, Toggle } from "@/components/ui";
 import { useCatalog, useUnavailable } from "@/lib/client/actions";
 import { formatUsd, modelLabel } from "@/lib/client/labels";
 import {
@@ -16,11 +16,10 @@ import {
   settingsStore,
   spendStore,
   useStore,
+  accountStorage,
 } from "@/lib/client/store";
 import { useNow } from "@/lib/client/use-now";
-import { changePassword, eraseEverything, lock, newRecoveryCode, reloadTo, useVault } from "@/lib/client/vault";
-import { RecoveryCodeBox } from "@/components/auth/AuthViews";
-import { passwordProblem } from "@/lib/client/vault-crypto";
+import { authClient, deleteAccount, eraseData, reload, signOut, useAccount } from "@/lib/client/account";
 import { CATALOG } from "@/lib/providers/catalog";
 import { limitKey } from "@/lib/providers/overrides";
 import type { ProviderConfig, QuotaLimits } from "@/lib/providers/types";
@@ -40,10 +39,10 @@ const SECTIONS = [
 export function SettingsView() {
   return (
     <PageShell>
-      <h1 className="animate-rise font-display text-3xl font-bold tracking-tight">Settings</h1>
-      <nav aria-label="Settings sections" className="mt-4 flex flex-wrap gap-2">
+      <PageHeader title="Settings" description="Your account, keys, models, limits and data." />
+      <nav aria-label="Settings sections" className="-mt-4 flex flex-wrap gap-1.5">
         {SECTIONS.map(([id, label]) => (
-          <a key={id} href={`#${id}`} className="rounded-full border-theme bg-surface px-3 py-1 text-sm transition hover:shadow-glow">
+          <a key={id} href={`#${id}`} className="rounded-md border-theme bg-surface px-2.5 py-1 text-[13px] text-muted transition hover:bg-surface-2 hover:text-text">
             {label}
           </a>
         ))}
@@ -63,7 +62,7 @@ export function SettingsView() {
 function Section({ id, title, intro, children }: { id: string; title: string; intro: string; children: React.ReactNode }) {
   return (
     <section id={id} className="scroll-mt-24">
-      <h2 className="font-display text-xl font-bold">{title}</h2>
+      <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
       <p className="mt-1 text-sm text-muted">{intro}</p>
       <div className="mt-5">{children}</div>
     </section>
@@ -72,7 +71,7 @@ function Section({ id, title, intro, children }: { id: string; title: string; in
 
 function KeysSection() {
   return (
-    <Section id="keys" title="API keys" intro="Saved only in this browser. Test a key to check it works and which models it can use.">
+    <Section id="keys" title="API keys" intro="Saved to your account, encrypted. Test a key to check it works and which models it can use.">
       <div className="space-y-3">
         {CATALOG.map((p) => (
           <KeyCard key={p.id} provider={p} />
@@ -337,177 +336,160 @@ function PaidSection() {
 }
 
 function AccountSection() {
-  const { status, name, stay, hasRecovery } = useVault();
-  const [shownCode, setShownCode] = useState<string | null>(null);
+  const { user } = useAccount();
+  const router = useRouter();
+  const [name, setName] = useState(user?.name ?? "");
+  const [nameMsg, setNameMsg] = useState<string | null>(null);
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
-  const [confirm, setConfirm] = useState("");
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [pwMsg, setPwMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState<"name" | "password" | "logout" | null>(null);
 
-  if (status !== "open") {
-    return (
-      <Section id="account" title="Account" intro="Your account is a password lock on this device. Nothing is sent to a server.">
-        <p className="text-sm text-muted">
-          No password yet: anyone who uses this browser can open your chats and keys.
-        </p>
-        <Link href="/signup?next=/settings" className={`${buttonSecondary} mt-3 inline-block`}>
-          Add a password →
-        </Link>
-      </Section>
-    );
-  }
+  if (!user) return null;
 
-  const submit = async (e: React.FormEvent) => {
+  const saveName = async (e: React.FormEvent) => {
     e.preventDefault();
-    const problem = passwordProblem(next, confirm);
-    if (problem) return setMsg({ ok: false, text: problem });
-    setBusy(true);
-    setMsg(null);
-    try {
-      const result = await changePassword(current, next);
-      setMsg(result.ok ? { ok: true, text: "Password changed. Use the new one from now on." } : { ok: false, text: "Your current password isn't right." });
-      if (result.recoveryCode) setShownCode(result.recoveryCode);
-      if (result.ok) {
-        setCurrent("");
-        setNext("");
-        setConfirm("");
-      }
-    } catch {
-      setMsg({ ok: false, text: "Couldn't change the password. Nothing was changed." });
-    } finally {
-      setBusy(false);
+    if (!name.trim()) return;
+    setBusy("name");
+    const { error } = await authClient.updateUser({ name: name.trim() });
+    setBusy(null);
+    setNameMsg(error ? "Couldn't save your name." : "Saved.");
+    if (!error) void reload();
+  };
+
+  const changePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (next.length < 8) return setPwMsg({ ok: false, text: "Use at least 8 characters for the new password." });
+    setBusy("password");
+    setPwMsg(null);
+    const { error } = await authClient.changePassword({ currentPassword: current, newPassword: next, revokeOtherSessions: true });
+    setBusy(null);
+    if (error) {
+      return setPwMsg({ ok: false, text: error.status === 400 || error.status === 401 ? "Your current password isn't right." : (error.message ?? "Couldn't change the password.") });
     }
+    setCurrent("");
+    setNext("");
+    setPwMsg({ ok: true, text: "Password changed. Other devices were logged out." });
   };
 
   return (
-    <Section id="account" title="Account" intro="A password lock on this device. Your data is encrypted with it; nothing is sent to a server.">
-      <div className="flex flex-wrap items-center gap-3">
-        <p className="text-sm">
-          Logged in{name ? ` as ${name}` : ""}.{" "}
-          <span className="text-muted">
-            {stay === "remember" ? "Kept logged in for up to 7 days." : "Locks after 30 minutes without use."}
-          </span>
-        </p>
-        <button
-          type="button"
-          className={buttonSecondary}
-          onClick={async () => {
-            await lock();
-            reloadTo("/login?next=/settings");
-          }}
-        >
-          Lock now
-        </button>
-      </div>
-
-      <form onSubmit={submit} className="mt-6 grid max-w-md gap-3" noValidate>
-        <h3 className="font-semibold">Change password</h3>
-        <label className="text-sm">
-          Current password
-          <input type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} className={`${inputClass} mt-1`} />
-        </label>
-        <label className="text-sm">
-          New password <span className="text-muted">(at least 8 characters)</span>
-          <input type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} className={`${inputClass} mt-1`} />
-        </label>
-        <label className="text-sm">
-          Confirm new password
-          <input type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} className={`${inputClass} mt-1`} />
-        </label>
-        <button type="submit" className={`${buttonSecondary} justify-self-start`} disabled={busy || !current || !next}>
-          {busy ? "Changing…" : "Change password"}
-        </button>
-        {msg && (
-          <p role={msg.ok ? "status" : "alert"} className={`text-sm ${msg.ok ? "text-ok" : "text-danger"}`}>
-            {msg.text}
+    <Section id="account" title="Account" intro="Your SynqAI account. Your data is saved to it, encrypted at rest, and only you can open it.">
+      <div className="divide-y divide-line rounded-theme border-theme bg-surface">
+        <form onSubmit={saveName} className="grid gap-3 p-5 sm:grid-cols-[180px_1fr]">
+          <label htmlFor="profile-name" className="text-sm font-medium sm:pt-2.5">
+            Name
+          </label>
+          <div className="flex flex-wrap items-center gap-2">
+            <input id="profile-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} className={`${inputClass} max-w-xs`} />
+            <button type="submit" className={buttonSecondary} disabled={busy === "name" || !name.trim() || name.trim() === user.name}>
+              Save
+            </button>
+            {nameMsg && <span role="status" className="text-sm text-muted">{nameMsg}</span>}
+          </div>
+        </form>
+        <div className="grid gap-1 p-5 sm:grid-cols-[180px_1fr]">
+          <p className="text-sm font-medium">Email</p>
+          <p className="text-sm">
+            {user.email} <Badge tone="ok">Confirmed</Badge>
           </p>
-        )}
-      </form>
-
-      <RecoverySettings hasRecovery={!!hasRecovery} shownCode={shownCode} setShownCode={setShownCode} />
-
-      <div className="mt-8">
-        <h3 className="font-semibold">Delete account</h3>
-        <p className="mt-1 text-sm text-muted">Erases the password and every bit of SynqAI data on this device: keys, chats, memory and usage.</p>
-        <button
-          type="button"
-          className={`${buttonSecondary} mt-3 text-danger`}
-          onClick={async () => {
-            if (!window.confirm("Delete your account and erase all SynqAI data on this device? This can't be undone.")) return;
-            await eraseEverything();
-            reloadTo("/");
-          }}
-        >
-          Delete account and data
-        </button>
+        </div>
+        <form onSubmit={changePassword} className="grid gap-3 p-5 sm:grid-cols-[180px_1fr]" noValidate>
+          <p className="text-sm font-medium sm:pt-2.5">Password</p>
+          <div className="grid max-w-xs gap-2">
+            <input type="password" aria-label="Current password" placeholder="Current password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} className={inputClass} />
+            <input type="password" aria-label="New password" placeholder="New password (8+ characters)" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} className={inputClass} />
+            <button type="submit" className={`${buttonSecondary} justify-self-start`} disabled={busy === "password" || !current || !next}>
+              {busy === "password" ? "Changing…" : "Change password"}
+            </button>
+            {pwMsg && (
+              <p role={pwMsg.ok ? "status" : "alert"} className={`text-sm ${pwMsg.ok ? "text-ok" : "text-danger"}`}>
+                {pwMsg.text}
+              </p>
+            )}
+          </div>
+        </form>
+        <div className="flex flex-wrap items-center justify-between gap-3 p-5">
+          <p className="text-sm text-muted">Log out of SynqAI on this device.</p>
+          <button
+            type="button"
+            className={buttonSecondary}
+            disabled={busy === "logout"}
+            onClick={async () => {
+              setBusy("logout");
+              await signOut();
+              router.replace("/login");
+            }}
+          >
+            Log out
+          </button>
+        </div>
       </div>
+      <DeleteAccount />
     </Section>
   );
 }
 
-function RecoverySettings({
-  hasRecovery,
-  shownCode,
-  setShownCode,
-}: {
-  hasRecovery: boolean;
-  shownCode: string | null;
-  setShownCode: (c: string | null) => void;
-}) {
+function DeleteAccount() {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-
-  if (shownCode) {
-    return (
-      <div className="mt-8 max-w-md">
-        <h3 className="font-semibold">Your new recovery code</h3>
-        <p className="mb-3 mt-1 text-sm text-muted">The old code no longer works. Save this one before you leave this page.</p>
-        <RecoveryCodeBox code={shownCode} doneLabel="Done" onDone={() => setShownCode(null)} />
-      </div>
-    );
-  }
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      const code = await newRecoveryCode(password);
-      if (code) {
-        setPassword("");
-        setShownCode(code);
-      } else setError("Your password isn't right.");
-    } catch {
-      setError("Couldn't make a new code. Nothing was changed.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
   return (
-    <form onSubmit={submit} className="mt-8 grid max-w-md gap-3" noValidate>
-      <h3 className="font-semibold">Recovery code</h3>
-      <p className="text-sm text-muted">
-        {hasRecovery
-          ? "Lets you set a new password if you forget yours. Lost it, or think someone saw it? Make a new one: the old one stops working."
-          : "You don't have one yet. It lets you set a new password if you forget yours."}
-      </p>
-      <label className="text-sm">
-        Your password
-        <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className={`${inputClass} mt-1`} />
-      </label>
-      <button type="submit" className={`${buttonSecondary} justify-self-start`} disabled={busy || !password}>
-        {busy ? "Making a code…" : hasRecovery ? "Make a new recovery code" : "Make a recovery code"}
-      </button>
-      {error && (
-        <p role="alert" className="text-sm text-danger">
-          {error}
-        </p>
+    <div className="mt-6 rounded-theme border border-danger/30 p-5">
+      <h3 className="text-sm font-semibold">Delete account</h3>
+      <p className="mt-1 text-sm text-muted">Permanently deletes your account and everything in it: keys, chats, memory and usage. This can&apos;t be undone.</p>
+      {open ? (
+        <form
+          className="mt-4 flex max-w-md flex-wrap items-center gap-2"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setBusy(true);
+            const problem = await deleteAccount(password);
+            setBusy(false);
+            if (problem) return setError(problem);
+            router.replace("/login?deleted=1");
+          }}
+        >
+          <input type="password" aria-label="Your password" placeholder="Your password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className={`${inputClass} max-w-[220px]`} autoFocus />
+          <button type="submit" className={buttonDanger} disabled={busy || !password}>
+            {busy ? "Deleting…" : "Delete forever"}
+          </button>
+          <button type="button" className={buttonGhost} onClick={() => setOpen(false)}>
+            Cancel
+          </button>
+          {error && (
+            <p role="alert" className="w-full text-sm text-danger">
+              {error}
+            </p>
+          )}
+        </form>
+      ) : (
+        <button type="button" className={`${buttonSecondary} mt-4 text-danger`} onClick={() => setOpen(true)}>
+          Delete account…
+        </button>
       )}
-    </form>
+    </div>
   );
+}
+
+/** A JSON file of everything in the account (keys included), for the student's own records. */
+function exportData() {
+  const data = Object.fromEntries(
+    [...accountStorage.memory].map(([k, v]) => {
+      try {
+        return [k.replace(/^synqai:/, ""), JSON.parse(v)];
+      } catch {
+        return [k, v];
+      }
+    }),
+  );
+  const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), data }, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `synqai-data-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
 }
 
 function DataSection() {
@@ -518,7 +500,7 @@ function DataSection() {
     setDone(`${label}: done.`);
   };
   return (
-    <Section id="data" title="Your data" intro="Everything below is stored only in this browser (encrypted, if you have a password). Nothing is kept on our server.">
+    <Section id="data" title="Your data" intro="Everything below is saved to your account, encrypted at rest. Download a copy or erase it at any time.">
       <div className="flex flex-wrap gap-2">
         <button type="button" className={buttonSecondary} onClick={() =>
             act("Clear the chat", () => {
@@ -545,6 +527,19 @@ function DataSection() {
           }
         >
           Remove all keys
+        </button>
+        <button type="button" className={buttonSecondary} onClick={exportData}>
+          Download my data
+        </button>
+        <button
+          type="button"
+          className={`${buttonSecondary} text-danger`}
+          onClick={async () => {
+            if (!window.confirm("Erase all your data (keys, chats, memory, usage)? Your account stays. This can't be undone.")) return;
+            setDone((await eraseData()) ? "All your data was erased." : "Couldn't erase your data. Try again.");
+          }}
+        >
+          Erase all data
         </button>
       </div>
       {done && (

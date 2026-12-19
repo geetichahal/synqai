@@ -1,7 +1,6 @@
 /** Shared checks for the account API routes. */
 import "server-only";
-import { auth } from "./auth";
-import { dbReady } from "./db";
+import { getAuth } from "./auth";
 
 export function jsonError(status: number, message: string): Response {
   return Response.json({ error: { message } }, { status, headers: { "cache-control": "no-store" } });
@@ -9,7 +8,7 @@ export function jsonError(status: number, message: string): Response {
 
 /** The signed-in, verified user, or null. The id always comes from the session cookie. */
 export async function currentUser(request: Request) {
-  await dbReady;
+  const auth = await getAuth();
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session || !session.user.emailVerified) return null;
   return session.user;

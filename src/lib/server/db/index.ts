@@ -4,6 +4,8 @@
  * so nothing has to be installed. Same schema and migrations either way.
  */
 import "server-only";
+import { mkdirSync } from "node:fs";
+import { dirname } from "node:path";
 import { drizzle as drizzlePg } from "drizzle-orm/node-postgres";
 import { drizzle as drizzleLite } from "drizzle-orm/pglite";
 import { migrate as migrateLite } from "drizzle-orm/pglite/migrator";
@@ -25,14 +27,24 @@ function connect(): { db: Db; ready: Promise<void> } {
     throw new Error("DATABASE_URL is not set. Add a Postgres database (see README → Deploy).");
   }
   // Local file database in .data/ (git-ignored). PGLITE_DIR=memory:// gives a throwaway one.
-  const db = drizzleLite(process.env.PGLITE_DIR ?? ".data/pglite", { schema });
+  const dir = process.env.PGLITE_DIR ?? ".data/pglite";
+  if (!dir.includes("://")) mkdirSync(dirname(dir), { recursive: true });
+  const db = drizzleLite(dir, { schema });
   return { db, ready: migrateLite(db, { migrationsFolder: MIGRATIONS_FOLDER }) };
 }
 
-// One connection per server process (kept across hot reloads in development).
+// One connection per server process (kept across hot reloads in development),
+// opened on first use, so building the app never needs a database.
 const g = globalThis as unknown as { __synqaiDb?: { db: Db; ready: Promise<void> } };
-const conn = (g.__synqaiDb ??= connect());
 
-export const db = conn.db;
-/** Resolves once the local database has its tables. */
-export const dbReady = conn.ready;
+/** The database, once it has its tables. */
+export async function getDb(): Promise<Db> {
+  const conn = (g.__synqaiDb ??= connect());
+  try {
+    await conn.ready;
+  } catch (e) {
+    g.__synqaiDb = undefined; // let the next request try again
+    throw e;
+  }
+  return conn.db;
+}

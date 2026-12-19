@@ -53,9 +53,6 @@ export function pageTools(page) {
       await el.evaluate((e) => e.select());
       await el.type(value);
     },
-    /** The recovery code shown on the page. */
-    readCode: () =>
-      page.evaluate(() => [...document.querySelectorAll("p")].map((p) => p.innerText.trim()).find((t) => /^[0-9A-Z]{4}(-[0-9A-Z]{4}){4}$/.test(t))),
   };
 }
 
@@ -63,27 +60,62 @@ export function pageTools(page) {
 export async function freshPage(browser, errors) {
   const context = await browser.createBrowserContext();
   const page = await context.newPage();
-  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  page.on("console", (m) => {
+    if (m.type() !== "error") return;
+    // A refused log-in (wrong password, rate limit) shows as a failed request: that's the test, not a bug.
+    if (m.text().startsWith("Failed to load resource") && m.location()?.url?.includes("/api/auth/")) return;
+    errors.push(m.text());
+  });
+  // Each test browser looks like its own visitor, so the log-in rate limit (per address) isn't
+  // shared by every test. Only a local server honours this; on Vercel the real address is used.
+  await page.setExtraHTTPHeaders({ "x-forwarded-for": `10.9.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}` });
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("dialog", (d) => d.accept());
   await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1 });
   return { context, page };
 }
 
-/** Signs up on /signup and gets past the recovery code screen. Returns the code. */
-export async function signUp(page, { name, password, next = "/chat", remember = false }) {
+/**
+ * The emails the app "sent". A local test server writes them to .data/outbox.jsonl
+ * (MAIL_OUTBOX=1, no SMTP), so the tests can follow confirmation and reset links.
+ */
+export const OUTBOX = process.env.OUTBOX_FILE || ".data/outbox.jsonl";
+
+export async function lastLink(to, subject) {
+  const { readFile } = await import("node:fs/promises");
+  for (let i = 0; i < 40; i++) {
+    try {
+      const mails = (await readFile(OUTBOX, "utf8")).trim().split("\n").map((l) => JSON.parse(l));
+      const mail = mails.filter((m) => m.to === to && m.subject.includes(subject)).at(-1);
+      const link = mail?.text.match(/https?:\/\/\S+/)?.[0];
+      if (link) return link.replace(/^https?:\/\/[^/]+/, BASE);
+    } catch {
+      // not written yet
+    }
+    await wait(250);
+  }
+  throw new Error(`No "${subject}" email to ${to} in ${OUTBOX}`);
+}
+
+/** A unique address per run, so the tests can run again on the same database. */
+export const email = (name) => `${name}.${Date.now().toString(36)}@example.com`;
+
+/** Signs up through the page, then follows the emailed confirmation link. Ends signed in on `next`. */
+export async function signUp(page, { name, email, password, next = "/chat" }) {
   const t = pageTools(page);
   await page.goto(`${BASE}/signup?next=${encodeURIComponent(next)}`, { waitUntil: "networkidle0" });
-  if (name) await page.type("#signup-name", name);
-  const fields = await page.$$('input[autocomplete="new-password"]');
-  await fields[0].type(password);
-  await fields[1].type(password);
-  if (remember) await page.click('input[type="checkbox"]');
+  await page.type("#name", name);
+  await page.type("#email", email);
+  await page.type("#password", password);
   await page.click('button[type="submit"]');
-  await t.waitText("Save your recovery code");
-  const code = await t.readCode();
-  await page.click('input[type="checkbox"]');
-  await t.clickText("Continue");
+  await t.waitText("Check your inbox");
+  await page.goto(await lastLink(email, "Confirm your email"), { waitUntil: "networkidle0" });
   await t.waitPath(next);
-  return code;
+}
+
+/** Logs in through the page. */
+export async function logIn(page, { email, password }) {
+  await page.type("#email", email);
+  await page.type("#password", password);
+  await page.click('button[type="submit"]');
 }

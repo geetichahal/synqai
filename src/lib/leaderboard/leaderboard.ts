@@ -1,6 +1,6 @@
 /**
  * Model leaderboard: which models work best for this student, worked out
- * from their own chats (kept in this browser, like everything else).
+ * from their own chats (saved to their account, like everything else).
  *
  * Every answer leaves one small record: which model, what the question was
  * about, how fast the first words came, and whether it failed. The student's

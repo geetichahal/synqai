@@ -6,7 +6,7 @@ import "server-only";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { after } from "next/server";
-import { db } from "./db";
+import { getDb, type Db } from "./db";
 import * as schema from "./db/schema";
 import { actionEmail, sendEmail } from "./email";
 import { removeAll } from "./user-data";
@@ -35,84 +35,92 @@ function sendLater(task: () => Promise<void>) {
 
 export const PASSWORD_MIN = 8;
 
-export const auth = betterAuth({
-  appName: "SynqAI",
-  secret: secret(),
-  baseURL: process.env.BETTER_AUTH_URL,
-  trustedOrigins: process.env.BETTER_AUTH_URL ? [process.env.BETTER_AUTH_URL] : undefined,
-  database: drizzleAdapter(db, { provider: "pg", schema }),
-  emailAndPassword: {
-    enabled: true,
-    requireEmailVerification: true,
-    minPasswordLength: PASSWORD_MIN,
-    maxPasswordLength: 128,
-    resetPasswordTokenExpiresIn: 60 * 60,
-    revokeSessionsOnPasswordReset: true,
-    sendResetPassword: async ({ user, url }) => {
-      sendLater(() =>
-        sendEmail(
-          actionEmail({
-            to: user.email,
-            subject: "Reset your SynqAI password",
-            intro: "Someone asked to reset the password for your SynqAI account. If it was you, choose a new password below.",
-            button: "Choose a new password",
-            url,
-            outro: "This link works once and expires in 1 hour. If you didn't ask, ignore this email: your password stays the same.",
-          }),
-        ),
-      );
-    },
-  },
-  emailVerification: {
-    sendOnSignUp: true,
-    sendOnSignIn: true,
-    autoSignInAfterVerification: true,
-    expiresIn: 60 * 60 * 24,
-    sendVerificationEmail: async ({ user, url }) => {
-      sendLater(() =>
-        sendEmail(
-          actionEmail({
-            to: user.email,
-            subject: "Confirm your email for SynqAI",
-            intro: `Hi ${user.name || "there"}, confirm this is your email address to finish creating your SynqAI account.`,
-            button: "Confirm email",
-            url,
-            outro: "This link expires in 24 hours. If you didn't sign up, ignore this email.",
-          }),
-        ),
-      );
-    },
-  },
-  user: {
-    deleteUser: {
+function createAuth(db: Db) {
+  return betterAuth({
+    appName: "SynqAI",
+    secret: secret(),
+    baseURL: process.env.BETTER_AUTH_URL,
+    trustedOrigins: process.env.BETTER_AUTH_URL ? [process.env.BETTER_AUTH_URL] : undefined,
+    database: drizzleAdapter(db, { provider: "pg", schema }),
+    emailAndPassword: {
       enabled: true,
-      // Rows also cascade from the user table; this makes it explicit.
-      beforeDelete: async (u) => {
-        await removeAll(u.id);
+      requireEmailVerification: true,
+      minPasswordLength: PASSWORD_MIN,
+      maxPasswordLength: 128,
+      resetPasswordTokenExpiresIn: 60 * 60,
+      revokeSessionsOnPasswordReset: true,
+      sendResetPassword: async ({ user, url }) => {
+        sendLater(() =>
+          sendEmail(
+            actionEmail({
+              to: user.email,
+              subject: "Reset your SynqAI password",
+              intro: "Someone asked to reset the password for your SynqAI account. If it was you, choose a new password below.",
+              button: "Choose a new password",
+              url,
+              outro: "This link works once and expires in 1 hour. If you didn't ask, ignore this email: your password stays the same.",
+            }),
+          ),
+        );
       },
     },
-  },
-  session: {
-    expiresIn: 60 * 60 * 24 * 7,
-    updateAge: 60 * 60 * 24,
-  },
-  rateLimit: {
-    enabled: true,
-    storage: "database",
-    window: 60,
-    max: 100,
-    customRules: {
-      "/sign-in/email": { window: 60, max: 5 },
-      "/sign-up/email": { window: 60, max: 3 },
-      "/request-password-reset": { window: 60, max: 3 },
-      "/send-verification-email": { window: 60, max: 3 },
-      "/reset-password": { window: 60, max: 5 },
+    emailVerification: {
+      sendOnSignUp: true,
+      sendOnSignIn: true,
+      autoSignInAfterVerification: true,
+      expiresIn: 60 * 60 * 24,
+      sendVerificationEmail: async ({ user, url }) => {
+        sendLater(() =>
+          sendEmail(
+            actionEmail({
+              to: user.email,
+              subject: "Confirm your email for SynqAI",
+              intro: `Hi ${user.name || "there"}, confirm this is your email address to finish creating your SynqAI account.`,
+              button: "Confirm email",
+              url,
+              outro: "This link expires in 24 hours. If you didn't sign up, ignore this email.",
+            }),
+          ),
+        );
+      },
     },
-  },
-  advanced: {
-    useSecureCookies: isProd,
-    ipAddress: { ipAddressHeaders: ["x-vercel-forwarded-for", "x-forwarded-for"] },
-  },
-});
+    user: {
+      deleteUser: {
+        enabled: true,
+        // Rows also cascade from the user table; this makes it explicit.
+        beforeDelete: async (u) => {
+          await removeAll(u.id);
+        },
+      },
+    },
+    session: {
+      expiresIn: 60 * 60 * 24 * 7,
+      updateAge: 60 * 60 * 24,
+    },
+    rateLimit: {
+      enabled: true,
+      storage: "database",
+      window: 60,
+      max: 100,
+      customRules: {
+        "/sign-in/email": { window: 60, max: 5 },
+        "/sign-up/email": { window: 60, max: 3 },
+        "/request-password-reset": { window: 60, max: 3 },
+        "/send-verification-email": { window: 60, max: 3 },
+        "/reset-password": { window: 60, max: 5 },
+      },
+    },
+    advanced: {
+      useSecureCookies: isProd,
+      ipAddress: { ipAddressHeaders: ["x-vercel-forwarded-for", "x-forwarded-for"] },
+    },
+  });
+}
 
-export type Session = typeof auth.$Infer.Session;
+let instance: ReturnType<typeof createAuth> | null = null;
+
+/** The auth server, created on first use (after the database is ready). */
+export async function getAuth() {
+  instance ??= createAuth(await getDb());
+  return instance;
+}
