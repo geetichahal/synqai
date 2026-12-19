@@ -14,6 +14,7 @@ SynqAI is a chat app for students who don't want to pay for AI. You add your own
 
 - **Automatic switching** between free providers before a rate limit or daily quota is hit, with the conversation carried over and trimmed to fit each model's context window
 - **Model picker**: stay on *Auto*, or lock the chat to one model
+- **Choose who goes first**: the *First* button next to Compare lists your models in the order SynqAI tries them; click one to make it first, or nudge any up or down
 - **Memory across providers**: a running summary of long chats and notes about you, given to whichever model answers; view, edit or clear it all on the Memory page
 - **Compare mode**: send one question to 2 or 3 free models, see the answers side by side, and choose which one the chat continues with
 
@@ -131,6 +132,10 @@ Limits apply per model on some providers (Groq, Gemini) and per account on other
 3. Paid models, only if enabled, only with the student's OK, and only if the **worst-case** cost of the reply fits under the monthly cap
 
 When a model fails, the router records why, tells the UI (and whether to clear a half-finished reply), and moves on; a rejected key skips that provider's other models too. Before each attempt the history is trimmed to fit that model's context window ([trim.ts](src/lib/router/trim.ts)). In *locked* mode the chosen model is used alone and its errors are shown, not hidden.
+
+**Choosing the order.** The *First* button next to Compare ([OrderPicker.tsx](src/components/chat/OrderPicker.tsx)) shows the student's usable models (a key, not switched off, paid ones only when the paid lane is on), numbered in the order above. Clicking a model makes it first ([`moveToFront`](src/lib/router/order.ts)); the arrows move one up or down. It edits the same saved order as Settings → Models, so it follows the student to other devices. Free models always stay ahead of paid ones whatever the order, and while a model is locked at the top the panel says the order isn't in use, with a *Switch to Auto* link.
+
+**Knowing who's answering.** Each attempt adds one line to the system prompt naming the model and provider that is about to answer ([`withModelIdentity`](src/lib/router/router.ts)), so "which model are you?" gets a straight answer, also after a switch. Background jobs (memory summaries, the prompt improver) leave it out.
 
 ### The spending cap
 
