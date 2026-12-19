@@ -13,11 +13,15 @@ import { MessageView } from "./MessageView";
 import { ModelPicker } from "./ModelPicker";
 import { PaidConfirm } from "./PaidConfirm";
 
+/**
+ * Example questions on the empty chat, each one showing off something SynqAI
+ * does. Clicking one sends the question as it is.
+ */
 const SUGGESTIONS = [
-  "Explain recursion like I'm 12, with a Python example",
-  "Make a 5-day study plan for my DBMS exam",
-  "What's the difference between TCP and UDP?",
-  "Quiz me on photosynthesis: 5 questions",
+  { feature: "Knows who's answering", text: "Which AI model is answering me right now?" },
+  { feature: "Math, properly typeset", text: "Solve x² − 5x + 6 = 0 step by step, with the formula you used" },
+  { feature: "Code with highlighting", text: "Write binary search in Python and explain each line" },
+  { feature: "Tables for revision", text: "Compare TCP and UDP in a table I can revise from" },
 ];
 
 export function ChatApp() {
@@ -137,13 +141,18 @@ function EmptyState({ hasKeys, onPick }: { hasKeys: boolean; onPick: (t: string)
         <div className="mt-10 grid gap-3 sm:grid-cols-2">
           {SUGGESTIONS.map((s) => (
             <button
-              key={s}
-              onClick={() => onPick(s)}
-              className="rounded-theme border-theme bg-surface px-4 py-3 text-left text-sm leading-snug transition hover:border-accent/40 hover:bg-surface-2"
+              key={s.text}
+              onClick={() => onPick(s.text)}
+              className="rounded-theme border-theme bg-surface px-4 py-3 text-left transition hover:border-accent/40 hover:bg-surface-2"
             >
-              {s}
+              <span className="block text-xs font-medium text-accent">{s.feature}</span>
+              <span className="mt-1 block text-sm leading-snug">{s.text}</span>
             </button>
           ))}
+          <p className="text-xs leading-relaxed text-muted sm:col-span-2">
+            Also try: attach a PDF or Word file with the paperclip, speak your question with the mic, or turn on{" "}
+            <span className="font-medium text-text">Compare</span> above the message box to ask two models at once.
+          </p>
         </div>
       ) : (
         <Link
