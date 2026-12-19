@@ -35,12 +35,27 @@ function sendLater(task: () => Promise<void>) {
 
 export const PASSWORD_MIN = 8;
 
+/**
+ * Addresses allowed to send sign-in and sign-up requests: the main site, plus
+ * the addresses Vercel gives this same deployment (the long "Visit" address,
+ * the branch address and the production domain). They all serve this exact
+ * build, so trusting them opens nothing new; email links still use BETTER_AUTH_URL.
+ */
+export function trustedOrigins(env: Record<string, string | undefined> = process.env): string[] | undefined {
+  const origins = new Set<string>();
+  if (env.BETTER_AUTH_URL) origins.add(new URL(env.BETTER_AUTH_URL).origin);
+  for (const host of [env.VERCEL_URL, env.VERCEL_BRANCH_URL, env.VERCEL_PROJECT_PRODUCTION_URL]) {
+    if (host) origins.add(`https://${host}`);
+  }
+  return origins.size ? [...origins] : undefined;
+}
+
 function createAuth(db: Db) {
   return betterAuth({
     appName: "SynqAI",
     secret: secret(),
     baseURL: process.env.BETTER_AUTH_URL,
-    trustedOrigins: process.env.BETTER_AUTH_URL ? [process.env.BETTER_AUTH_URL] : undefined,
+    trustedOrigins: trustedOrigins(),
     database: drizzleAdapter(db, { provider: "pg", schema }),
     emailAndPassword: {
       enabled: true,
