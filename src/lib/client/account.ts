@@ -14,7 +14,8 @@
 import { createAuthClient } from "better-auth/react";
 import { useSyncExternalStore } from "react";
 import { isSyncName, MAX_VALUE_BYTES, SYNC_NAMES } from "../sync-names";
-import { accountStorage, refreshAllStores, STORAGE_FULL_EVENT } from "./store";
+import { migrateSingleChat } from "./chats";
+import { accountStorage, memoryStore, refreshAllStores, STORAGE_FULL_EVENT } from "./store";
 
 export const authClient = createAuthClient();
 
@@ -25,6 +26,9 @@ export interface AccountUser {
 }
 
 export type SaveState = "saved" | "saving" | "offline";
+
+/** Fired when a new conversation can't be saved because the account has the most chats allowed. */
+export const CHAT_LIMIT_EVENT = "synqai:chat-limit";
 
 export interface AccountState {
   status: "loading" | "signed-out" | "ready" | "error";
@@ -82,6 +86,10 @@ async function sendOne(name: string, value: string | null, keepalive = false): P
   }
   if (res.status === 413) {
     window.dispatchEvent(new Event(STORAGE_FULL_EVENT));
+    return true;
+  }
+  if (res.status === 409) {
+    window.dispatchEvent(new Event(CHAT_LIMIT_EVENT));
     return true;
   }
   return res.ok;
@@ -162,6 +170,7 @@ async function load(): Promise<void> {
   for (const [name, json] of Object.entries(body.data)) accountStorage.memory.set(PREFIX + name, json);
   importLocal(body.data);
   accountStorage.connect(queue);
+  migrateSingleChat(memoryStore);
   setState({ status: "ready", user: body.user });
   if (pending.size) void flush();
 }

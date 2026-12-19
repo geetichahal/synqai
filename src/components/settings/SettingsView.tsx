@@ -6,9 +6,7 @@ import { Badge, buttonDanger, buttonGhost, buttonSecondary, inputClass, PageHead
 import { useCatalog, useUnavailable } from "@/lib/client/actions";
 import { formatUsd, modelLabel } from "@/lib/client/labels";
 import {
-  memoryStore,
   runsStore,
-  chatStore,
   checksStore,
   keysStore,
   limitsStore,
@@ -16,10 +14,10 @@ import {
   settingsStore,
   spendStore,
   useStore,
-  accountStorage,
 } from "@/lib/client/store";
 import { useNow } from "@/lib/client/use-now";
 import { authClient, deleteAccount, eraseData, reload, signOut, useAccount } from "@/lib/client/account";
+import { deleteAllChats } from "@/lib/client/chats";
 import { CATALOG } from "@/lib/providers/catalog";
 import { limitKey } from "@/lib/providers/overrides";
 import type { ProviderConfig, QuotaLimits } from "@/lib/providers/types";
@@ -474,22 +472,27 @@ function DeleteAccount() {
 }
 
 /** A JSON file of everything in the account (keys included), for the student's own records. */
-function exportData() {
-  const data = Object.fromEntries(
-    [...accountStorage.memory].map(([k, v]) => {
+/** Downloads everything in the account, every saved conversation included. */
+async function exportData(): Promise<boolean> {
+  const res = await fetch("/api/data?all=1", { cache: "no-store" });
+  if (!res.ok) return false;
+  const { data } = (await res.json()) as { data?: Record<string, string> };
+  const readable = Object.fromEntries(
+    Object.entries(data ?? {}).map(([k, v]) => {
       try {
-        return [k.replace(/^synqai:/, ""), JSON.parse(v)];
+        return [k, JSON.parse(v)];
       } catch {
         return [k, v];
       }
     }),
   );
-  const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), data }, null, 2)], { type: "application/json" });
+  const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), data: readable }, null, 2)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = `synqai-data-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
   URL.revokeObjectURL(a.href);
+  return true;
 }
 
 function DataSection() {
@@ -503,12 +506,9 @@ function DataSection() {
     <Section id="data" title="Your data" intro="Everything below is saved to your account, encrypted at rest. Download a copy or erase it at any time.">
       <div className="flex flex-wrap gap-2">
         <button type="button" className={buttonSecondary} onClick={() =>
- act("Clear the chat", () => {
-              chatStore.set([]);
-              memoryStore.set((m) => ({ ...m, summary: null }));
-            })
+ act("Delete all saved chats", deleteAllChats)
           }>
-          Clear chat
+          Delete all chats
         </button>
         <button type="button" className={buttonSecondary} onClick={() => act("Reset usage counters", () => quotaStore.set(null))}>
           Reset usage counters

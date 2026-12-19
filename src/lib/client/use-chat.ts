@@ -22,7 +22,8 @@ import { completeOrder } from "../router/order";
 import { compare } from "../router/compare";
 import { NoModelAvailableError, route, type ModelRef, type PaidOffer } from "../router/router";
 import { relayFetch } from "../relay";
-import { activityStore, chatStore, runsStore, memoryStore, checksStore, keysStore, limitsStore, quotaStore, settingsStore, spendStore, type UiMessage } from "./store";
+import { chatMessages, chatStore, ensureCurrentChat, memoryFor, newChat, setChatBusy, setSummary } from "./chats";
+import { activityStore, runsStore, memoryStore, checksStore, keysStore, limitsStore, quotaStore, settingsStore, spendStore, type UiMessage } from "./store";
 
 export const SYSTEM_PROMPT =
   "You are SynqAI, a helpful study assistant for students. Answer clearly and accurately. Use Markdown for structure and code.";
@@ -51,11 +52,12 @@ export function toChatMessages(history: UiMessage[], memory: MemoryState = { ...
  * On any failure the chat simply sends the full history as before.
  */
 async function updateMemory(
+  chatId: string,
   history: UiMessage[],
   deps: { tracker: QuotaTracker; spend: SpendTracker; catalog: ProviderConfig[]; signal: AbortSignal },
   log: ActivityEntry[],
 ): Promise<void> {
-  const memory = memoryStore.get();
+  const memory = memoryFor(memoryStore.get(), chatId);
   const fold = messagesToFold(finishedMessages(history), memory);
   if (!fold) return;
   const settings = settingsStore.get();
@@ -84,15 +86,13 @@ async function updateMemory(
   }
   const result = parseSummary(text);
   if (!result) return;
-  memoryStore.set((m) => ({
-    ...m,
-    notes: mergeNotes(m.notes, result.facts, Date.now(), newId),
-    summary: {
-      text: result.summary,
-      coveredUntil: fold.at(-1)!.id,
-      messages: (m.summary?.messages ?? 0) + fold.length,
-      updatedAt: Date.now(),
-    },
+  memoryStore.set((m) => ({ ...m, notes: mergeNotes(m.notes, result.facts, Date.now(), newId) }));
+  // The summary belongs to this conversation; the notes are about the student, so they're shared.
+  setSummary(chatId, (prev) => ({
+    text: result.summary,
+    coveredUntil: fold.at(-1)!.id,
+    messages: (prev?.messages ?? 0) + fold.length,
+    updatedAt: Date.now(),
   }));
 }
 
@@ -108,8 +108,11 @@ export function useChat() {
     if (!content || abortRef.current) return;
 
     const userMessage: UiMessage = { id: newId(), role: "user", content, createdAt: Date.now(), ...(attached ? { files: attached } : {}) };
-    chatStore.set((prev) => [...prev, userMessage]);
-    const history = chatStore.get();
+    // Bound to this conversation: the answer lands here even if the student opens another page meanwhile.
+    const chatId = ensureCurrentChat();
+    const conversationStore = chatMessages(chatId);
+    conversationStore.set((prev) => [...prev, userMessage]);
+    const history = conversationStore.get();
 
     let reply: UiMessage = {
       id: newId(),
@@ -129,6 +132,7 @@ export function useChat() {
 
     const controller = new AbortController();
     abortRef.current = controller;
+    setChatBusy(true);
     const catalog = applyLimitOverrides(CATALOG, limitsStore.get());
     const tracker = new QuotaTracker({ state: quotaStore.get() ?? undefined, catalog });
     const spend = new SpendTracker({ state: spendStore.get() ?? undefined });
@@ -147,12 +151,12 @@ export function useChat() {
     const firstAtByIndex: (number | undefined)[] = [];
 
     try {
-      if (messagesToFold(finishedMessages(history), memoryStore.get())) {
+      if (messagesToFold(finishedMessages(history), memoryFor(memoryStore.get(), chatId))) {
         update((r) => ({ ...r, meta: { ...r.meta!, remembering: true } }));
-        await updateMemory(history, { tracker, spend, catalog, signal: controller.signal }, activity);
+        await updateMemory(chatId, history, { tracker, spend, catalog, signal: controller.signal }, activity);
         update((r) => ({ ...r, meta: { ...r.meta!, remembering: false } }));
       }
-      const memory = memoryStore.get();
+      const memory = memoryFor(memoryStore.get(), chatId);
       const conversation = buildConversation(SYSTEM_PROMPT, finishedMessages(history), memory);
       if (memory.enabled && (conversation.use.notes > 0 || conversation.use.summarized > 0)) {
         update((r) => ({ ...r, meta: { ...r.meta!, memory: conversation.use } }));
@@ -300,8 +304,9 @@ export function useChat() {
       spendStore.set(spend.getState());
       if (runs.length > 0) runsStore.set((log) => addRuns(log, runs));
       if (activity.length > 0) activityStore.set((log) => activity.reduce((acc, e) => addActivity(acc, e), log));
-      chatStore.set((prev) => [...prev, reply]);
+      conversationStore.set((prev) => [...prev, reply]);
       setLive(null);
+      setChatBusy(false);
     }
   }, []);
 
@@ -336,11 +341,10 @@ export function useChat() {
     );
   }, []);
 
+  /** "New chat": the current conversation stays in the history; the screen starts fresh. */
   const clear = useCallback(() => {
     if (abortRef.current) return;
-    chatStore.set([]);
-    // The summary belongs to this chat; saved notes carry over to the next one.
-    memoryStore.set((m) => ({ ...m, summary: null }));
+    newChat();
   }, []);
 
   return { live, pendingPaid, send, stop, choose, rate, clear, busy: live !== null };

@@ -17,7 +17,8 @@ import { SpendTracker } from "../router/cost";
 import { completeOrder } from "../router/order";
 import { NoModelAvailableError, route } from "../router/router";
 import { relayFetch } from "../relay";
-import { activityStore, chatStore, checksStore, keysStore, limitsStore, quotaStore, settingsStore, spendStore } from "./store";
+import { chatStore } from "./chats";
+import { activityStore, checksStore, keysStore, limitsStore, quotaStore, settingsStore, spendStore } from "./store";
 import { toChatMessages } from "./use-chat";
 
 export type ImproveState =

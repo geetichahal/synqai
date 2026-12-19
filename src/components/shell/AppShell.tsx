@@ -11,6 +11,7 @@ import { Logo, SyncMark } from "@/components/Logo";
 import { ThemeSwitcher } from "@/components/ThemeSwitcher";
 import { buttonPrimary, Spinner } from "@/components/ui";
 import { reload, signOut, useAccount, type SaveState } from "@/lib/client/account";
+import { ChatList } from "./ChatList";
 
 const icon = (d: string) => (
   <svg viewBox="0 0 20 20" className="size-[18px] shrink-0" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
@@ -142,11 +143,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="min-h-dvh">
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r-[length:var(--border-width)] border-line bg-surface px-3 py-4 md:flex">
-        <Link href="/" className="mb-6 px-1.5" aria-label="SynqAI home">
+        <Link href="/" className="mb-5 px-1.5" aria-label="SynqAI home">
           <Logo />
         </Link>
         <NavList />
-        <div className="flex-1" />
+        <ChatList />
         <AccountBox />
       </aside>
 
@@ -177,7 +178,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </button>
             </div>
             <NavList onNavigate={() => setMenu(false)} />
-            <div className="flex-1" />
+            <ChatList onNavigate={() => setMenu(false)} />
             <AccountBox />
           </div>
         </div>

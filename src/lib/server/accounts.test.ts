@@ -65,6 +65,11 @@ function client(ip: string) {
       return keep(res);
     },
     getData: () => r.data.GET(new Request(`${BASE}/api/data`, { headers: headers() })),
+    getAll: () => r.data.GET(new Request(`${BASE}/api/data?all=1`, { headers: headers() })),
+    getOne: (name: string, extra: Record<string, string> = {}) =>
+      r.item.GET(new Request(`${BASE}/api/data/${name}`, { headers: headers(extra) }), { params: Promise.resolve({ name }) }),
+    del: (name: string) =>
+      r.item.DELETE(new Request(`${BASE}/api/data/${name}`, { method: "DELETE", headers: headers() }), { params: Promise.resolve({ name }) }),
     eraseData: () => r.data.DELETE(new Request(`${BASE}/api/data`, { method: "DELETE", headers: headers() })),
     relay: (provider: string, path: string[]) =>
       r.relay.POST(
@@ -240,6 +245,65 @@ describe("each student's data", () => {
     const left = await (await r.db.getDb()).select().from(r.schema.user).where(eq(r.schema.user.email, "d@example.com"));
     expect(left).toHaveLength(0);
   });
+});
+
+describe("saved conversations (chat history)", () => {
+  const chatId = "3f1c2a9e-1111-4a5b-9c3d-000000000001";
+  const doc = (text: string) => ({ messages: [{ id: "m1", role: "user", content: text, createdAt: 1 }], summary: null });
+
+  it("saves each chat as its own row, left out of the start-up load", async () => {
+    const a = await verifiedUser("hist-a@example.com", "10.3.0.1");
+    expect((await a.put(`chat:${chatId}`, doc("photosynthesis revision"))).status).toBe(204);
+    expect((await a.put("chats", { list: [{ id: chatId, title: "Photosynthesis", createdAt: 1, updatedAt: 1 }], current: chatId })).status).toBe(204);
+
+    const start = (await (await a.getData()).json()).data;
+    expect(Object.keys(start)).toContain("chats");
+    expect(Object.keys(start).some((k) => k.startsWith("chat:"))).toBe(false);
+
+    const one = await a.getOne(`chat:${chatId}`);
+    expect(one.status).toBe(200);
+    expect(JSON.parse((await one.json()).value).messages[0].content).toBe("photosynthesis revision");
+
+    const all = (await (await a.getAll()).json()).data;
+    expect(JSON.parse(all[`chat:${chatId}`]).messages[0].content).toBe("photosynthesis revision");
+  });
+
+  it("can be read without an Origin header (plain page load), but only by its owner", async () => {
+    const a = client("10.3.0.1");
+    // a fresh client has no session
+    expect((await a.getOne(`chat:${chatId}`)).status).toBe(401);
+    const b = await verifiedUser("hist-b@example.com", "10.3.0.2");
+    expect((await b.getOne(`chat:${chatId}`)).status).toBe(404);
+    expect(JSON.stringify((await (await b.getAll()).json()).data)).not.toContain("photosynthesis");
+  });
+
+  it("refuses bad chat names and cross-site writes, and deletes one chat", async () => {
+    const a = await verifiedUser("hist-c@example.com", "10.3.0.3");
+    for (const bad of ["chat:x", "chat:../../etc", "chat:", "chat:has space"]) {
+      expect((await a.put(bad, doc("x"))).status).toBe(404);
+    }
+    expect((await a.put(`chat:${chatId}`, doc("x"), { origin: "https://evil.example" })).status).toBe(403);
+    expect((await a.put(`chat:${chatId}`, doc("keep"))).status).toBe(204);
+    expect((await a.del(`chat:${chatId}`)).status).toBe(204);
+    expect((await a.getOne(`chat:${chatId}`)).status).toBe(404);
+  });
+
+  it("allows 500 saved chats; then only existing ones can be saved until one is deleted", async () => {
+    const a = await verifiedUser("hist-d@example.com", "10.3.0.4");
+    const { save } = await import("./user-data");
+    const { MAX_CHATS } = await import("../sync-names");
+    const users = await (await r.db.getDb()).select().from(r.schema.user);
+    const id = users.find((u) => u.email === "hist-d@example.com")!.id;
+    const name = (i: number) => `chat:00000000-0000-4000-8000-${String(i).padStart(12, "0")}` as const;
+    for (let i = 0; i < MAX_CHATS; i++) await save(id, name(i), JSON.stringify(doc(`chat ${i}`)));
+
+    const over = await a.put(name(MAX_CHATS), doc("one too many"));
+    expect(over.status).toBe(409);
+    expect((await over.json()).error.message).toMatch(/500 saved chats/);
+    expect((await a.put(name(7), doc("still editable"))).status).toBe(204);
+    expect((await a.del(name(0))).status).toBe(204);
+    expect((await a.put(name(MAX_CHATS), doc("fits now"))).status).toBe(204);
+  }, 60_000);
 });
 
 describe("the AI relay", () => {

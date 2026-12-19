@@ -13,8 +13,9 @@ import puppeteer from "puppeteer-core";
 import { BASE, chromePath } from "./helpers.mjs";
 import accounts from "./accounts.e2e.mjs";
 import password from "./password.e2e.mjs";
+import history from "./history.e2e.mjs";
 
-const SUITES = { accounts, password };
+const SUITES = { accounts, password, history };
 const wanted = process.argv.slice(2).filter((a) => a in SUITES);
 const names = wanted.length ? wanted : Object.keys(SUITES);
 

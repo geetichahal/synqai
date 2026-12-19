@@ -1,8 +1,9 @@
 "use client";
-/** View, edit and clear what SynqAI remembers: notes about the student and this chat's summary. */
+/** View, edit and clear what SynqAI remembers: notes about the student and the open chat's summary. */
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { PageShell, Toggle, buttonPrimary, buttonSecondary, inputClass } from "@/components/ui";
+import { chatIndexStore, chatStore, ensureLoaded, getSummary, setSummary, useOpenChat } from "@/lib/client/chats";
 import { memoryStore, useStore } from "@/lib/client/store";
 import { useNow } from "@/lib/client/use-now";
 import { EMPTY_MEMORY, KEEP_RECENT, MAX_NOTES, type MemoryNote } from "@/lib/memory/memory";
@@ -13,6 +14,15 @@ const timeFmt = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2
 export function MemoryView() {
   const memory = useStore(memoryStore);
   const now = useNow();
+  // The summary belongs to the chat that's open in the Chat page.
+  const { id: chatId } = useOpenChat();
+  useStore(chatStore); // re-read when that chat changes or finishes loading
+  const index = useStore(chatIndexStore);
+  const chatTitle = index.list.find((c) => c.id === chatId)?.title;
+  const summary = getSummary(chatId);
+  useEffect(() => {
+    if (chatId) void ensureLoaded(chatId);
+  }, [chatId]);
   const [draft, setDraft] = useState("");
   const [confirmClear, setConfirmClear] = useState(false);
 
@@ -84,14 +94,15 @@ export function MemoryView() {
       </section>
 
       <section className={`mt-10 transition ${memory.enabled ? "" : "opacity-60"}`}>
-        <h2 className="font-display text-xl font-semibold">Summary of this chat</h2>
-        {memory.summary ? (
+        <h2 className="font-display text-xl font-semibold">Summary of the open chat</h2>
+        {chatTitle && <p className="mt-1 truncate text-sm text-muted">{chatTitle}</p>}
+        {summary && chatId ? (
           <SummaryEditor
-            key={memory.summary.updatedAt}
-            text={memory.summary.text}
-            meta={`Covers ${memory.summary.messages} earlier messages · updated ${now ? timeFmt.format(memory.summary.updatedAt) : ""}`}
-            onSave={(text) => memoryStore.set((m) => (m.summary ? { ...m, summary: { ...m.summary, text, updatedAt: Date.now() } } : m))}
-            onClear={() => memoryStore.set((m) => ({ ...m, summary: null }))}
+            key={summary.updatedAt}
+            text={summary.text}
+            meta={`Covers ${summary.messages} earlier messages · updated ${now ? timeFmt.format(summary.updatedAt) : ""}`}
+            onSave={(text) => setSummary(chatId, (s) => (s ? { ...s, text, updatedAt: Date.now() } : s))}
+            onClear={() => setSummary(chatId, () => null)}
           />
         ) : (
           <p className="mt-1 text-sm text-muted">
@@ -99,7 +110,7 @@ export function MemoryView() {
             <Link href="/chat" className="underline underline-offset-4 hover:text-text">
               chat
             </Link>{" "}
-            gets long, older messages are summarised here and the last {KEEP_RECENT} are always sent in full. Starting a new chat clears it.
+            gets long, older messages are summarised here and the last {KEEP_RECENT} are always sent in full. Each saved chat keeps its own summary.
           </p>
         )}
       </section>
@@ -107,11 +118,12 @@ export function MemoryView() {
       <section className="mt-12 border-t-[length:var(--border-width)] border-grid pt-6">
         {confirmClear ? (
           <div className="flex flex-wrap items-center gap-3">
-            <p className="text-sm">Delete all notes and the summary?</p>
+            <p className="text-sm">Delete all notes and the open chat&apos;s summary?</p>
             <button
               type="button"
               onClick={() => {
                 memoryStore.set((m) => ({ ...EMPTY_MEMORY, enabled: m.enabled }));
+                if (chatId && summary) setSummary(chatId, () => null);
                 setConfirmClear(false);
               }}
               className={`${buttonSecondary} text-danger`}
@@ -126,7 +138,7 @@ export function MemoryView() {
           <button
             type="button"
             onClick={() => setConfirmClear(true)}
-            disabled={memory.notes.length === 0 && !memory.summary}
+            disabled={memory.notes.length === 0 && !summary}
             className={`${buttonSecondary} text-danger`}
           >
             Clear all memory

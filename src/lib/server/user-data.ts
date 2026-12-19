@@ -8,7 +8,7 @@
  */
 import "server-only";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, count, eq, like, notLike } from "drizzle-orm";
 import { isSyncName, type SyncName } from "../sync-names";
 import { getDb } from "./db";
 import { userData } from "./db/schema";
@@ -49,11 +49,18 @@ export function decryptValue(userId: string, name: string, stored: string): stri
   return Buffer.concat([decipher.update(buf.subarray(28)), decipher.final()]).toString("utf8");
 }
 
-/** All of a student's data, by name, as the JSON text each store saved. */
-export async function loadAll(userId: string): Promise<Partial<Record<SyncName, string>>> {
+/**
+ * A student's data, by name, as the JSON text each store saved. Saved
+ * conversations ("chat:<id>") are left out unless asked for: the app fetches
+ * one when it's opened, and only the full download needs them all.
+ */
+export async function loadAll(userId: string, { withChats = false } = {}): Promise<Record<string, string>> {
   const db = await getDb();
-  const rows = await db.select().from(userData).where(eq(userData.userId, userId));
-  const out: Partial<Record<SyncName, string>> = {};
+  const rows = await db
+    .select()
+    .from(userData)
+    .where(withChats ? eq(userData.userId, userId) : and(eq(userData.userId, userId), notLike(userData.name, "chat:%")));
+  const out: Record<string, string> = {};
   for (const row of rows) {
     if (!isSyncName(row.name)) continue;
     try {
@@ -64,6 +71,38 @@ export async function loadAll(userId: string): Promise<Partial<Record<SyncName, 
     }
   }
   return out;
+}
+
+/** One kind of data (or one saved conversation), or null if there is none. */
+export async function loadOne(userId: string, name: SyncName): Promise<string | null> {
+  const db = await getDb();
+  const [row] = await db
+    .select()
+    .from(userData)
+    .where(and(eq(userData.userId, userId), eq(userData.name, name)))
+    .limit(1);
+  return row ? decryptValue(userId, name, row.value) : null;
+}
+
+/** How many saved conversations the student has. */
+export async function chatCount(userId: string): Promise<number> {
+  const db = await getDb();
+  const [row] = await db
+    .select({ n: count() })
+    .from(userData)
+    .where(and(eq(userData.userId, userId), like(userData.name, "chat:%")));
+  return Number(row?.n ?? 0);
+}
+
+/** Whether the student already has this row. */
+export async function exists(userId: string, name: SyncName): Promise<boolean> {
+  const db = await getDb();
+  const [row] = await db
+    .select({ name: userData.name })
+    .from(userData)
+    .where(and(eq(userData.userId, userId), eq(userData.name, name)))
+    .limit(1);
+  return Boolean(row);
 }
 
 export async function save(userId: string, name: SyncName, json: string): Promise<void> {

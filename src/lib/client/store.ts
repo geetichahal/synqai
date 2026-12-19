@@ -41,6 +41,7 @@ export interface StorageBackend {
 }
 
 const loaded = new Map<string, string>();
+const refreshers = new Set<() => void>();
 let persist: ((key: string, value: string | null) => void) | null = null;
 
 const memoryBackend: StorageBackend = {
@@ -68,9 +69,25 @@ export const accountStorage = {
   },
 };
 
+/** Reads one item of the loaded copy, by storage name. For lib/client/chats.ts, whose names are per conversation. */
+export function readItem(key: string): string | null {
+  return memoryBackend.getItem(key);
+}
+
+/** Writes (or with null, removes) one item, and saves the change to the account. */
+export function writeItem(key: string, value: string | null): void {
+  if (value === null) memoryBackend.removeItem(key);
+  else memoryBackend.setItem(key, value);
+}
+
+/** Runs `fn` whenever every store is told to read again (log-in, another tab's change, a chat loaded). */
+export function onStoresRefresh(fn: () => void): () => void {
+  refreshers.add(fn);
+  return () => refreshers.delete(fn);
+}
+
 /** Storage names of every store ("synqai:chat"…), for importing data saved in this browser before accounts. */
 export const STORE_KEYS: string[] = [];
-const refreshers = new Set<() => void>();
 
 /** Tells every store to read again (after logging in, locking or loading another tab's change). */
 export function refreshAllStores(): void {
@@ -189,12 +206,10 @@ export const DEFAULT_SETTINGS: Settings = {
 };
 
 const EMPTY_KEYS: Keys = {};
-const EMPTY_CHAT: UiMessage[] = [];
 const EMPTY_ACTIVITY: ActivityEntry[] = [];
 
 export const keysStore = createLocalStore<Keys>("synqai:keys", EMPTY_KEYS);
 export const settingsStore = createLocalStore<Settings>("synqai:settings", DEFAULT_SETTINGS);
-export const chatStore = createLocalStore<UiMessage[]>("synqai:chat", EMPTY_CHAT);
 export const quotaStore = createLocalStore<TrackerState | null>("synqai:quota", null);
 export const spendStore = createLocalStore<SpendState | null>("synqai:spend", null);
 /** Result of the last "Test key" per provider, including its live model list. */

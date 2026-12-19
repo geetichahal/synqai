@@ -1,7 +1,9 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { chatStore, keysStore, STORAGE_FULL_EVENT, useStore } from "@/lib/client/store";
+import { CHAT_LIMIT_EVENT } from "@/lib/client/account";
+import { chatStore, ensureLoaded, newChat, useOpenChat } from "@/lib/client/chats";
+import { keysStore, STORAGE_FULL_EVENT, useStore } from "@/lib/client/store";
 import { useChat } from "@/lib/client/use-chat";
 import type { FileText } from "@/lib/files/files";
 import { useOnline } from "@/lib/client/pwa";
@@ -27,6 +29,10 @@ const SUGGESTIONS = [
 
 export function ChatApp() {
   const messages = useStore(chatStore);
+  const { id: chatId, status } = useOpenChat();
+  useEffect(() => {
+    if (chatId && status === "loading") void ensureLoaded(chatId);
+  }, [chatId, status]);
   const keys = useStore(keysStore);
   const { live, pendingPaid, send, stop, choose, rate, clear, busy } = useChat();
   const compareMode = useCompare();
@@ -35,6 +41,13 @@ export function ChatApp() {
   const now = useNow();
   const online = useOnline();
   const [storageFull, setStorageFull] = useState(false);
+  const [chatLimit, setChatLimit] = useState(false);
+  // A notice about one chat doesn't carry over to another.
+  const [noticeFor, setNoticeFor] = useState(chatId);
+  if (noticeFor !== chatId) {
+    setNoticeFor(chatId);
+    setStorageFull(false);
+  }
   // The message area at the bottom grows (files, suggestions, alerts): keep the last answer clear of it.
   const dockRef = useRef<HTMLDivElement>(null);
   const [dockHeight, setDockHeight] = useState(0);
@@ -47,8 +60,13 @@ export function ChatApp() {
   }, []);
   useEffect(() => {
     const onFull = () => setStorageFull(true);
+    const onLimit = () => setChatLimit(true);
     window.addEventListener(STORAGE_FULL_EVENT, onFull);
-    return () => window.removeEventListener(STORAGE_FULL_EVENT, onFull);
+    window.addEventListener(CHAT_LIMIT_EVENT, onLimit);
+    return () => {
+      window.removeEventListener(STORAGE_FULL_EVENT, onFull);
+      window.removeEventListener(CHAT_LIMIT_EVENT, onLimit);
+    };
   }, []);
   const hasKeys = Object.keys(keys).length > 0;
   const all = live ? [...messages, live] : messages;
@@ -67,6 +85,12 @@ export function ChatApp() {
     // To the very bottom: the end of the chat then sits just above the message box, not behind it.
     if (followRef.current) window.scrollTo({ top: document.documentElement.scrollHeight });
   }, [all.length, live?.content, dockHeight]);
+  // Opening another chat starts at its newest message.
+  useEffect(() => {
+    followRef.current = true;
+    window.scrollTo({ top: document.documentElement.scrollHeight });
+  }, [chatId, status]);
+  const canWrite = status === "new" || status === "ready";
 
   return (
     <div className="flex min-h-[calc(100dvh-3.5rem)] flex-col md:min-h-dvh">
@@ -79,7 +103,7 @@ export function ChatApp() {
             <button
               onClick={clear}
               disabled={busy}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border-theme bg-surface px-3 text-sm font-medium transition hover:bg-surface-2 disabled:opacity-40"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border-theme bg-surface px-3 text-sm font-medium transition hover:bg-surface-2 disabled:opacity-40 md:hidden"
             >
               <svg viewBox="0 0 20 20" className="size-4" aria-hidden="true">
                 <path d="M10 4v12M4 10h12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
@@ -91,7 +115,28 @@ export function ChatApp() {
       </header>
 
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 pb-56 pt-6" style={dockHeight ? { paddingBottom: dockHeight + 24 } : undefined} role="log" aria-live="polite" aria-busy={busy}>
-        {all.length === 0 ? (
+        {status === "loading" ? (
+          <p className="flex items-center justify-center gap-3 pt-[20vh] text-sm text-muted" role="status">
+            <span className="size-4 animate-spin rounded-full border-2 border-accent border-t-transparent" aria-hidden="true" />
+            Opening chat…
+          </p>
+        ) : status === "error" ? (
+          <div className="pt-[20vh] text-center" role="alert">
+            <p className="font-medium">Couldn&apos;t open this chat</p>
+            <p className="mt-1 text-sm text-muted">Check your internet connection, then try again.</p>
+            <button type="button" onClick={() => chatId && void ensureLoaded(chatId)} className="mt-4 text-sm font-medium text-accent underline underline-offset-4">
+              Try again
+            </button>
+          </div>
+        ) : status === "missing" ? (
+          <div className="pt-[20vh] text-center" role="alert">
+            <p className="font-medium">This chat was deleted</p>
+            <p className="mt-1 text-sm text-muted">It may have been deleted on another device.</p>
+            <button type="button" onClick={newChat} className="mt-4 text-sm font-medium text-accent underline underline-offset-4">
+              Start a new chat
+            </button>
+          </div>
+        ) : all.length === 0 ? (
           <EmptyState hasKeys={hasKeys} onPick={ask} />
         ) : (
           <div className="space-y-7">
@@ -107,7 +152,7 @@ export function ChatApp() {
           <BudgetAlert />
           {!online && (
             <p role="status" className="mb-2 rounded-full border-theme bg-surface px-4 py-2 text-center text-xs text-warn shadow-theme">
-              You&apos;re offline. Your chats are all here; new answers need the internet.
+              You&apos;re offline. Chats you&apos;ve opened are here; new answers need the internet.
             </p>
           )}
           {storageFull && (
@@ -115,7 +160,12 @@ export function ChatApp() {
               This chat is too big to save (large files). Start a new chat to keep saving.
             </p>
           )}
-          {hasKeys &&
+          {chatLimit && (
+            <p role="alert" className="mb-2 rounded-theme border-theme bg-surface px-4 py-2 text-xs text-warn shadow-theme">
+              You have 500 saved chats, the most an account can keep. Delete some old ones from the list to save new chats.
+            </p>
+          )}
+          {canWrite && hasKeys &&
             (compareMode.on ? (
               <ComparePicker disabled={busy} />
             ) : (
@@ -124,7 +174,7 @@ export function ChatApp() {
                 <OrderPicker disabled={busy} />
               </div>
             ))}
-          <Composer busy={busy} hasHistory={messages.length > 0} onSend={ask} onStop={stop} />
+          {canWrite && <Composer busy={busy} hasHistory={messages.length > 0} onSend={ask} onStop={stop} />}
           <p className="mt-2 text-center text-[11px] text-muted">
             Free models can make mistakes. Your chats and keys are saved to your account.
           </p>
