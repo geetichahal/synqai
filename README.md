@@ -222,6 +222,23 @@ Sign-up, log-in and sessions use **Better Auth** ([src/lib/server/auth.ts](src/l
 - **[e2e/](e2e/): 31 browser checks** in Chrome against a production build, following the real confirmation and reset emails:
   - [accounts.e2e.mjs](e2e/accounts.e2e.mjs) (18): sign-up and confirmation, old browser data moved into the account, a chat saved and still there after a reload and on a second device, a second student seeing none of it, log-out, being returned to the page you wanted, and the phone layout and menu.
   - [password.e2e.mjs](e2e/password.e2e.mjs) (13): the forgot-password flow, mismatched passwords, a used link refused, other devices logged out, the old password refused and the new one keeping the data, changing the password in Settings, and deleting the account.
+- **On the live site (19 December 2026).** The same checks were run against the deployed site at [synqai-nu.vercel.app](https://synqai-nu.vercel.app), with its Neon database and real Gmail delivery, using two throwaway accounts that were deleted afterwards. **All 29 passed:**
+  - *Signing in:* the emailed confirmation link signs the student in; the session cookie is `HttpOnly`, `Secure` and `SameSite=Lax`; a second device logs in with email and password and sees the same saved data; logging out on one device leaves the other signed in.
+  - *Saving data:* a value saved to the account reads back from the database; malformed JSON is refused (400) and anything over 4 MB is refused (413).
+  - *Two students:* each one sees only their own values under the same data name, a new account starts empty, and one student erasing everything leaves the other's data untouched.
+  - *Relay:* a signed-in request reaches the provider (a fake Groq key came back as Groq's own "Invalid API Key").
+  - *Pages:* all six app pages open while signed in, with no browser errors.
+  - *Deleting:* both accounts were deleted with their passwords and could not log in afterwards.
+
+  Checks that need no account also passed on the live site:
+  - *Rate limit:* the sixth wrong password within a minute is blocked (429).
+  - *Refused requests:* sign-ins from another website are refused ("Invalid origin"), and signed-out writes and relay calls are refused (401).
+  - *Forgot password:* it gives the same reply for unknown emails.
+  - *Caching:* `/api/data` is sent with `no-store`.
+  - *Secrets:* none of them, nor the database address, appear in the 1.2 MB of JavaScript sent to the browser.
+  - *Browser and layout:* every page loads with no console or security-policy errors, in light and dark, with no sideways scrolling at phone width.
+
+  The password-reset email was not repeated live; it is covered by the browser tests above.
 
 ![Log-in, dark theme](docs/images/login.png)
 
