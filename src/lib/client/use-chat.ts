@@ -167,6 +167,7 @@ export function useChat() {
             keys: keysStore.get(),
             disabled: [...settings.disabled, ...unavailableModels(catalog, checksStore.get())],
             signal: controller.signal,
+            identify: true,
           },
           { tracker, spend, catalog, createAdapter: (id) => createAdapter(id, relayFetch) },
         )) {
@@ -210,6 +211,7 @@ export function useChat() {
           disabled: [...settings.disabled, ...unavailableModels(catalog, checksStore.get())],
           order: completeOrder(settings.order, catalog),
           signal: controller.signal,
+          identify: true,
         },
         {
           tracker,

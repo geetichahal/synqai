@@ -327,3 +327,31 @@ describe("locked mode", () => {
     expect(calls.map((c) => c.provider)).toEqual(["gemini"]);
   });
 });
+
+describe("telling the model who it is", () => {
+  const withSystem: ChatMessage[] = [{ role: "system", content: "You are SynqAI." }, ...hi];
+  const systemOf = (i: number) => calls[i].request.messages[0];
+
+  it("names the model and provider in the system message when asked to", async () => {
+    scripts = { gemini: ok("Hi") };
+    await run({ keys: { gemini: "g" }, identify: true }, withSystem);
+    expect(systemOf(0).role).toBe("system");
+    expect(systemOf(0).content).toMatch(/^You are SynqAI\.\n\n/);
+    expect(systemOf(0).content).toContain("written by Gemini 3.5 Flash-Lite, from Google Gemini");
+    expect(calls[0].request.messages).toHaveLength(2);
+  });
+
+  it("gives the next model its own name after a switch", async () => {
+    scripts = { gemini: fail(rateLimit()), groq: ok("Groq here") };
+    await run({ keys: { gemini: "g", groq: "q" }, identify: true }, withSystem);
+    expect(systemOf(0).content).toContain("from Google Gemini");
+    expect(systemOf(1).content).toContain("from Groq");
+    expect(systemOf(1).content).not.toContain("Google Gemini");
+  });
+
+  it("leaves the messages alone when not asked (background jobs)", async () => {
+    scripts = { gemini: ok("Hi") };
+    await run({ keys: { gemini: "g" } }, withSystem);
+    expect(systemOf(0).content).toBe("You are SynqAI.");
+  });
+});

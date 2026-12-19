@@ -54,6 +54,26 @@ export interface RouteOptions {
   paid?: PaidSettings;
   maxOutputTokens?: number;
   signal?: AbortSignal;
+  /**
+   * Tell the model which model it is (and that SynqAI picked it), so "which
+   * model are you?" gets a straight answer. The chat turns this on; background
+   * jobs (memory summaries, the prompt improver) leave it off.
+   */
+  identify?: boolean;
+}
+
+/**
+ * Adds one line naming the model to the system message, so each attempt,
+ * including one after a switch, knows exactly who is answering.
+ */
+export function withModelIdentity(messages: ChatMessage[], providerName: string, modelLabel: string): ChatMessage[] {
+  const note =
+    `This reply is being written by ${modelLabel}, from ${providerName}, which SynqAI's router chose for this message. ` +
+    `If you are asked which model or AI you are, say that plainly in one sentence before anything else. ` +
+    `SynqAI can switch to a different model on later messages when a free quota runs out, so earlier replies in this chat may have come from other models.`;
+  const first = messages[0];
+  if (first?.role === "system") return [{ ...first, content: `${first.content}\n\n${note}` }, ...messages.slice(1)];
+  return [{ role: "system", content: note }, ...messages];
 }
 
 export interface PaidOffer extends ModelRef {
@@ -149,7 +169,8 @@ export async function* route(
     if (disabled.has(`${ref.provider}/${ref.model}`) && mode.type === "auto") continue;
 
     const maxOutput = Math.min(maxOutputTokens, Math.floor(model.contextWindow / 2));
-    const trimmed = trimToFit(messages, model.contextWindow - maxOutput);
+    const base = options.identify ? withModelIdentity(messages, provider.name, model.label) : messages;
+    const trimmed = trimToFit(base, model.contextWindow - maxOutput);
     if (!trimmed) continue;
     const inputEstimate = estimateMessages(trimmed.messages);
     const status = tracker.status(ref.provider, ref.model, inputEstimate + maxOutput);
