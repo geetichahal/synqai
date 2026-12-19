@@ -1,11 +1,12 @@
 /**
  * Forwards a chat request to an AI provider and streams the reply back.
  *
- * Stateless on purpose: no logging, no storage. Only the 9 provider APIs and
- * only their chat / model-list endpoints are allowed (see providers/endpoints.ts),
- * so this cannot be used as a general-purpose proxy.
+ * Stateless on purpose: no logging, no storage. Only signed-in students can use
+ * it, and only the 8 provider APIs and their chat / model-list endpoints are
+ * allowed (see providers/endpoints.ts), so it can't be used as an open proxy.
  */
 import { relayTarget } from "@/lib/relay";
+import { currentUser } from "@/lib/server/guard";
 
 // Long replies stream for a while; allow up to 5 minutes.
 export const maxDuration = 300;
@@ -26,6 +27,7 @@ async function relay(request: Request, { params }: Context): Promise<Response> {
   const { provider, path } = await params;
   const target = relayTarget(provider, path, new URL(request.url).search);
   if (!target) return error(404, "Not an allowed provider endpoint");
+  if (!(await currentUser(request))) return error(401, "Log in to SynqAI to use the relay");
 
   const headers = new Headers();
   for (const name of REQUEST_HEADERS) {

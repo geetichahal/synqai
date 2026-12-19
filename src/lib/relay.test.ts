@@ -2,6 +2,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { GET, MAX_BODY_BYTES, POST } from "@/app/api/relay/[provider]/[...path]/route";
 import { relayTarget, toRelayUrl } from "./relay";
 
+// The relay checks the login first; these tests are about forwarding, so a student is signed in
+// (the real login check is covered in lib/server/accounts.test.ts).
+const session = vi.hoisted(() => ({ user: { id: "u1" } as { id: string } | null }));
+vi.mock("@/lib/server/guard", () => ({ currentUser: async () => session.user }));
+
 describe("toRelayUrl", () => {
   it("maps provider URLs to the relay, keeping the query", () => {
     expect(toRelayUrl("https://api.groq.com/openai/v1/chat/completions")).toBe("/api/relay/groq/chat/completions");
@@ -39,6 +44,16 @@ describe("relay route", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   const ctx = (provider: string, ...path: string[]) => ({ params: Promise.resolve({ provider, path }) });
+
+  it("refuses a signed-out visitor before contacting any provider", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    session.user = null;
+    const res = await POST(new Request("http://x/api/relay/groq/chat/completions", { method: "POST", body: "{}" }), ctx("groq", "chat", "completions"));
+    session.user = { id: "u1" };
+    expect(res.status).toBe(401);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 
   it("forwards the request with only the needed headers, and streams the reply back", async () => {
     const upstream = vi.fn<typeof fetch>(async () =>

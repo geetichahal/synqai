@@ -4,9 +4,9 @@
 
 **Live:** [synqai-nu.vercel.app](https://synqai-nu.vercel.app)
 
-SynqAI is a chat app for students who don't want to pay for AI. You add your own free API keys (Gemini, Groq, Cerebras, NVIDIA, Mistral, OpenRouter), and SynqAI uses them in turn. When one provider's free quota runs out, the conversation continues on the next one without losing context. There's no server and no database: keys and chats stay in your browser, encrypted with your password if you sign up.
+SynqAI is a chat app for students who don't want to pay for AI. You add your own free API keys (Gemini, Groq, Cerebras, NVIDIA, Mistral, OpenRouter), and SynqAI uses them in turn. When one provider's free quota runs out, the conversation continues on the next one without losing context. Sign up with your email and your keys, chats and settings follow you to any device, encrypted at rest and visible only to you.
 
-![The chat: a PDF attached, a switch from a model that hit its rate limit, and the answer with formulas](docs/images/chat.png)
+![The chat: Gemini hit its rate limit, Groq took over with the conversation intact, and the answer renders its formula](docs/images/chat.png)
 
 ## Features
 
@@ -34,13 +34,13 @@ SynqAI is a chat app for students who don't want to pay for AI. You add your own
 **The app**
 
 - **Guided setup**: steps for each provider, a *Test key* button, and a warning when a key looks like it belongs to a different provider
-- **Sign up and log in, on your device**: a password encrypts your keys, chats and memory in the browser (AES-256); it locks after 30 minutes without use, with no email and no server
-- **Private by design**: keys, chats, memory and usage stay in your browser; a relay forwards requests and keeps nothing
-- **Installable**: add it to your home screen or desktop; it opens offline with your saved chats
-- **Three themes**: Midnight, Cloud and Pop
+- **Accounts**: email sign-up with confirmation, log-in, "keep me logged in", forgotten-password emails, log-out, change password, delete account
+- **Your own private workspace**: chats, keys, memory, usage and settings are saved to your account, encrypted at rest, and synced across your devices and tabs; download or erase it any time
+- **Installable**: add it to your home screen or desktop
+- **Light and dark themes**, a sidebar on desktop and a menu on phones
 - **Landing page**: a simulated chat that shows the switch happening, a calculator that adds up your free daily quota, and a privacy page
 
-![The model leaderboard: best model per topic, and a ranked table from the student's own votes, failures and speed](docs/images/leaderboard.png)
+![The usage dashboard, dark theme: models ready, free requests left, a 24-hour chart, and Gemini resting after its rate limit](docs/images/dashboard.png)
 
 ## Does it work? The evaluation
 
@@ -50,7 +50,7 @@ SynqAI is a chat app for students who don't want to pay for AI. You add your own
 - Every answer got the conversation intact, including 200 streams that broke halfway.
 - The spending cap held in 500 random months with English, code, hex, Hindi and emoji prompts.
 - Memory sends 64% fewer tokens over a 40-turn chat.
-- Live: 5/5 questions answered with first words in about half a second, a rejected key switched cleanly to the next model, and a detail buried in 3 pages of notes was found.
+- Live: 5/5 questions answered correctly (each checked for the facts it must contain), with first words in about half a second, a rejected key switched cleanly to the next model, and a detail buried in 3 pages of notes was found.
 
 The evaluation also found two real problems, both fixed: the spending cap *could* be passed by a few cents with code, Hindi or emoji prompts (the worst case used a token estimate; it now uses a hard upper bound), and the leaderboard let small speed differences outweigh the student's votes.
 
@@ -62,13 +62,17 @@ The evaluation also found two real problems, both fixed: the spending cap *could
 | Answers | react-markdown, KaTeX |
 | Files | pdf.js (PDF), mammoth (Word), both loaded only when needed |
 | Voice | The browser's Web Speech API |
-| Storage | The browser's local storage, encrypted with the Web Crypto API when you sign up (no database, no server accounts) |
-| Tests | Vitest: 265 unit tests, an evaluation suite, and opt-in live tests; browser tests with Puppeteer and Chrome |
+| Accounts | Better Auth: email and password (scrypt), email confirmation, reset links, database sessions, rate limits |
+| Database | Postgres (Neon in production, PGlite locally and in tests) with Drizzle ORM and migrations |
+| Email | Any SMTP service through Nodemailer (Gmail app password, Brevo, Resend…) |
+| Tests | Vitest: 358 unit and integration tests, an evaluation suite, and opt-in live tests; browser tests with Puppeteer and Chrome |
 | Hosting | Vercel |
 
 ```
 src/
-  app/            pages (/, /chat, /setup, /settings, /dashboard, /memory, /leaderboard, /login, /signup, /privacy) and the relay API
+  app/            pages: (app)/ holds the signed-in pages (chat, setup, settings, dashboard, memory, leaderboard)
+                  behind one shell; /login, /signup, /verify-email, /forgot-password, /reset-password, /privacy
+    api/          auth/ (Better Auth), data/ (each student's data), relay/ (to the AI providers)
   components/     UI, one folder per page
   lib/
     providers/    one adapter interface, three adapters, the free-model catalog, key checks
@@ -78,9 +82,11 @@ src/
     files/        reading and sizing attached files
     leaderboard/  per-answer records and the score
     prompt/       prompt improver
-    client/       stores, the password lock, React hooks (chat, voice, budget...), PWA
+    client/       stores, the account (loading and saving data), React hooks (chat, voice, budget...), PWA
+    server/       auth, database schema and connection, encrypted per-user data, email
   eval/           the simulated world, scenarios and report
-e2e/              browser tests: account, recovery codes, auto-lock
+drizzle/          SQL migrations
+e2e/              browser tests: accounts, password reset
 ```
 
 ### Providers
@@ -94,6 +100,8 @@ Three adapters cover all eight providers:
 - **Claude** ([anthropic.ts](src/lib/providers/anthropic.ts)): native Messages API, including errors that arrive mid-stream
 
 All three share one streaming parser ([sse.ts](src/lib/providers/sse.ts)) that is tested against replies cut at every possible point, including in the middle of a character.
+
+**One contract for every provider.** [contract.test.ts](src/lib/providers/contract.test.ts) runs the same 12 checks on all eight adapters (96 in all), with replies in each API's real format: the full answer and token usage arrive however the stream is chunked (one byte at a time, or Hindi and emoji split mid-character); the key goes in a header, never the URL; and a wrong key, a rate limit (with its wait time), a server error, a too-long conversation, a dropped connection, garbage instead of JSON and the student pressing Stop each come out as the right kind of error. It found one real bug: Gemini's "input token count exceeds the maximum" wasn't recognised as a too-long conversation, so the router gave up instead of moving to a model with a bigger context window.
 
 ### Keeping up with free tiers
 
@@ -192,73 +200,79 @@ The score (0–100) adds up three things:
 
 A model needs 3 answers before it gets a rank, and the page says "Close race" when the top two are less than 5 points apart. `/leaderboard` filters by topic and period, can rank by any single measure, shows the best model for each topic, and has **Try it first** to move a model to the front of Auto mode.
 
-### Sign up and log in (a password lock, no server)
+### Accounts and each student's data
 
-Everything already stays in the browser, so other visitors never see your chats. The account protects them from someone using the same computer. [src/lib/client/vault.ts](src/lib/client/vault.ts) and [vault-crypto.ts](src/lib/client/vault-crypto.ts):
+Sign-up, log-in and sessions use **Better Auth** ([src/lib/server/auth.ts](src/lib/server/auth.ts)) on Postgres through **Drizzle** ([schema.ts](src/lib/server/db/schema.ts), migrations in [drizzle/](drizzle/)):
 
-- **Sign up** makes a random data key, and every store is saved encrypted with it (AES-256-GCM, a fresh IV per write, each value tied to its storage name). The data key is only stored locked twice: by a key stretched from the password (PBKDF2, 600,000 rounds of SHA-256, random salt) and by one from a **recovery code** (20 random characters, shown once to save). Data from before signing up is encrypted too, and the plain copies are removed. The password and code are never stored or sent anywhere.
-- **Log in** decrypts everything into memory; each change is encrypted again before it's saved. Open tabs stay in sync, and locking one locks them all.
-- **Locking** happens after 30 minutes without use, or with the lock button, and does a full page load so no hidden page keeps decrypted data in memory. "Keep me logged in" keeps the key (which can't be exported) in IndexedDB for up to 7 days.
-- **Forgot your password?** There's no reset email, because nobody else has the password. The recovery code unlocks the data key instead and sets a new password, keeping everything. Changing the password only re-locks the data key, so it's instant and nothing is re-encrypted. Settings can change the password, make a new recovery code (the old one stops working) or delete the account. Accounts made before recovery codes are upgraded at their next log-in, still without re-encrypting any data.
-- It's optional: "Use without a password" keeps the app working as before.
+- **Email confirmation first.** A new account can't be used until the emailed link is opened; logging in before that sends a fresh link. Links expire after 24 hours.
+- **Forgotten passwords.** A reset link works once, within an hour, and resetting logs out every other device. Asking for a link answers the same way whether or not the email has an account, and emails are sent after the response, so the timing doesn't give it away either.
+- **Passwords** are stored only as salted scrypt hashes. Log-in (5 a minute), sign-up, reset and resend requests are rate-limited per address, with the counts in the database so they hold across serverless instances. On Vercel the address comes from a header the platform sets, which a client can't fake.
+- **Sessions** are database rows behind an HTTP-only, secure cookie, for 7 days ("keep me logged in") or until the browser closes.
 
-**How it's tested.** [vault-crypto.test.ts](src/lib/client/vault-crypto.test.ts) has 16 unit tests for the cryptography:
+**Each student's data** is one row per kind (chat, keys, settings, quota, memory, leaderboard…) in a `user_data` table, through [/api/data](src/app/api/data/route.ts) ([user-data.ts](src/lib/server/user-data.ts)):
 
-- the right password or recovery code opens the vault, and a wrong one doesn't;
-- a recovery code is accepted however it's typed back (lowercase, spaces, "o" for "0");
-- neither the password nor the code ever appears in what's stored;
-- a forgotten password is replaced with the code and every chat is kept, after which the old password stops working;
-- a new recovery code replaces the old one;
-- an account made before recovery codes is upgraded with its data still readable, and its remembered log-in still valid;
-- a value moved to another storage name, or changed by one bit, is refused.
+- **Isolation.** The user id always comes from the session, never from the request, and every query is filtered by it, so no request can reach another student's rows. Only the known data names are accepted, bodies must be JSON under 4 MB, and changes must come from SynqAI's own pages (the `Origin` is checked).
+- **Encrypted at rest.** Every value is encrypted with AES-256-GCM using `DATA_ENCRYPTION_KEY`, which is kept out of the database. The user id and data name are bound in as associated data, so a row copied into another account can't be decrypted there.
+- **In the browser** ([account.ts](src/lib/client/account.ts)), the stores keep working as before on an in-memory copy loaded at start-up. Each change is saved a moment later (one request per kind of data), retried with backoff when offline, sent on the way out if the tab closes, and shared with other open tabs. The sidebar shows "All changes saved", "Saving…" or "Offline". Data saved in the browser by the earlier, account-free version is moved into the account at first sign-in.
+- **Settings** can change your name or password, log out, download everything as JSON, erase all data, or delete the account (password required).
 
-The whole flow is also tested in a real browser by [e2e/](e2e/) (`npm run test:e2e`). Each suite uses a fresh browser profile and fake API keys, and AI replies are faked, so no provider is called:
+**How it's tested.**
 
-- **[account.e2e.mjs](e2e/account.e2e.mjs): signing up and logging in, 27 checks.** These include no readable key, chat or password on disk, locking spreading to other tabs, wrong passwords refused, the password change, erasing everything, and using the app without a password.
-- **[recovery.e2e.mjs](e2e/recovery.e2e.mjs): recovery codes, 22 checks.** These include the code shown once and never stored, a wrong code refused, the right one setting a new password with data kept, a new code replacing the old, and an old-style account getting its first code.
-- **[autolock.e2e.mjs](e2e/autolock.e2e.mjs): auto-lock, 2 checks.** The page's clock is moved forward: the app locks after 30 idle minutes, or stays open with "keep me logged in".
+- **[accounts.test.ts](src/lib/server/accounts.test.ts): 12 integration tests** on the real routes and a real Postgres (PGlite, in memory). They cover sign-up, log-in being refused until the email is confirmed, short passwords, bad emails and wrong passwords, no plain password stored, log-out, a reset link that works once and logs out other devices, the same answer for unknown emails, the log-in rate limit, two students' data kept apart, encryption at rest (with a copied row refused), cross-site and signed-out writes refused, erasing data and deleting the account, and the relay refusing signed-out visitors.
+- **[e2e/](e2e/): 31 browser checks** in Chrome against a production build, following the real confirmation and reset emails:
+  - [accounts.e2e.mjs](e2e/accounts.e2e.mjs) (18): sign-up and confirmation, old browser data moved into the account, a chat saved and still there after a reload and on a second device, a second student seeing none of it, log-out, being returned to the page you wanted, and the phone layout and menu.
+  - [password.e2e.mjs](e2e/password.e2e.mjs) (13): the forgot-password flow, mismatched passwords, a used link refused, other devices logged out, the old password refused and the new one keeping the data, changing the password in Settings, and deleting the account.
 
-![The log-in page, Pop theme: the password unlocks chats and keys encrypted on this device](docs/images/login.png)
-
-![After sign-up, Midnight theme: the recovery code, shown once, to copy or download](docs/images/recovery-code.png)
+![Log-in, dark theme](docs/images/login.png)
 
 ### Privacy: the relay
 
-The router runs **in the browser**, so keys, chats, memory, quota and spend never leave the student's device except as the request to the chosen provider. Some providers block direct browser calls (CORS), so requests go through [/api/relay](src/app/api/relay/[provider]/[...path]/route.ts), which forwards them unchanged and streams the reply back. The relay stores and logs nothing, forwards only the headers the provider needs (never cookies), and only allows the eight provider APIs and their chat and model-list endpoints, so it can't be used as an open proxy. `/privacy` lists everything that is stored and where.
+The router runs **in the browser**. Some providers block direct browser calls (CORS), so requests go through [/api/relay](src/app/api/relay/[provider]/[...path]/route.ts), which forwards them unchanged and streams the reply back. The relay only works for signed-in students, stores and logs nothing, forwards only the headers the provider needs (never cookies), and only allows the eight provider APIs and their chat and model-list endpoints, so it can't be used as an open proxy. `/privacy` lists everything that is stored and how it's protected.
+
+Every page has a **Content Security Policy** whose `connect-src 'self'` lets the page send data only back to SynqAI, so even injected script couldn't post keys to another server. It also blocks framing, MIME sniffing and referrers, and allows the microphone for this site only.
 
 ### Installable app (PWA)
 
-[manifest.ts](src/app/manifest.ts) makes SynqAI installable, opening straight into the chat. A small service worker ([public/sw.js](public/sw.js)) caches the app's pages and built files so the installed app opens without internet, showing saved chats and an offline notice. It **never handles `/api/`**, so keys and messages are never cached. Every response carries security headers (no framing, no MIME sniffing, no referrer, the microphone for this site only), and the service worker is served with `no-cache` and a strict content security policy.
+[manifest.ts](src/app/manifest.ts) makes SynqAI installable, opening straight into the chat. A small service worker ([public/sw.js](public/sw.js)) caches the app's pages and built files so it opens quickly, and shows a clear "can't reach SynqAI" screen without internet. It **never handles `/api/`**, so account data, keys and messages are never cached. The service worker itself is served with `no-cache` and its own strict content security policy.
 
-### Landing page and themes
+### Landing page and design
 
 `/` explains the app to a first-time visitor. The hero is a **simulated** chat (no AI is called): quota bars drain as questions are answered, and you can use up a model yourself to watch the next one take over. It and the free-quota calculator read the same catalog the router uses, so the page never drifts from the app ([src/lib/landing/landing.ts](src/lib/landing/landing.ts)).
 
-Midnight, Cloud and Pop are sets of CSS variables ([globals.css](src/app/globals.css)); components never use raw colours. A small script in `<head>` applies the saved theme (or the device's light/dark preference) before the first paint, so there's no flash of the wrong theme.
+The design is one system of CSS variables ([globals.css](src/app/globals.css)): neutral greys, a single teal accent for actions, status colours only for status, and chart colours checked for colour-blind separation. Light and dark use the same variables, and components never use raw colours. A small script in `<head>` applies the saved theme (or the device's preference) before the first paint, so there's no flash of the wrong theme. Signed-in pages share one shell ([AppShell.tsx](src/components/shell/AppShell.tsx)): a sidebar with the account and save status on desktop, a top bar and slide-in menu on phones. It also guards the pages, showing a loading state until the account is ready and sending signed-out visitors to log in and back.
 
-![The landing page, Cloud theme, with the simulated chat](docs/images/landing.png)
+![The landing page, light theme, with the simulated chat](docs/images/landing.png)
 
 ## Run locally
+
+No database or email account is needed to develop: without `DATABASE_URL` the app uses PGlite (Postgres in WebAssembly) in `.data/`, and without SMTP the account emails are written to `.data/outbox.jsonl`, where you can open the links.
 
 ```bash
 npm install
 npm run dev          # http://localhost:3000
-npm test             # unit tests (offline, no API calls)
+npm test             # unit and integration tests (offline, no API calls)
 npm run typecheck
 npm run lint
 npm run eval         # the evaluation; writes docs/EVALUATION.md (offline)
 
 # browser tests (needs Google Chrome; set CHROME_PATH if it's somewhere unusual)
-npm run build && npm start                        # in one terminal
-npm run test:e2e                                  # in another (tests http://localhost:3000)
-BASE_URL=https://synqai-nu.vercel.app npm run test:e2e   # or test the live site
+npm run build
+ALLOW_LOCAL_DB=1 MAIL_OUTBOX=1 BETTER_AUTH_URL=http://localhost:3000 npm start   # one terminal
+npm run test:e2e                                                                  # another
 
 # optional, with your own keys
-GEMINI_API_KEY=... npm run eval:live              # short live check, added to the report
+GEMINI_API_KEY=... npm run eval:live              # short graded live check, added to the report
 GEMINI_API_KEY=... GROQ_API_KEY=... NVIDIA_API_KEY=... npm run test:live
 ```
 
-To use the app, open it, go to **Setup**, and add at least one free key. Gemini and Groq take a minute to get, and the setup page links to each.
+Then sign up, confirm your email (the link is in `.data/outbox.jsonl` locally), go to **API keys**, and add at least one free key. Gemini and Groq take a minute to get, and the page links to each.
+
+## Deploy
+
+1. **Database.** Create a free Postgres database (for example Neon, from Vercel → Storage, which sets `DATABASE_URL` for you).
+2. **Email.** Any SMTP service. The simplest is a Gmail account with 2-step verification and an [app password](https://myaccount.google.com/apppasswords): `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465`, `SMTP_USER` your address, `SMTP_PASS` the app password, `MAIL_FROM="SynqAI <your address>"`.
+3. **Secrets.** Generate two with `openssl rand -base64 32`: `BETTER_AUTH_SECRET` and `DATA_ENCRYPTION_KEY`. Never change `DATA_ENCRYPTION_KEY` after launch, or saved data can't be read. Set `BETTER_AUTH_URL` to the site's address.
+4. Add all of these as Vercel environment variables (see [.env.example](.env.example)) and deploy. `npm run build` applies the database migrations before building.
 
 ## How it was built
 
@@ -274,3 +288,5 @@ To use the app, open it, go to **Setup**, and add at least one free key. Gemini 
 10. Evaluation
 
 Added along the way: compare mode, the prompt improver, memory across providers, budget alerts, the model leaderboard, file uploads and voice typing.
+
+Then a production pass: an audit (a content security policy, a patched KaTeX, the relay limited to signed-in students), email accounts with a Postgres database and encrypted per-student data, a provider contract test across all eight adapters, a graded live evaluation, and a redesign around one neutral visual system.

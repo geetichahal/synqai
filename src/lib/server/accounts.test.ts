@@ -17,6 +17,7 @@ type Routes = {
   auth: typeof import("@/app/api/auth/[...all]/route");
   data: typeof import("@/app/api/data/route");
   item: typeof import("@/app/api/data/[name]/route");
+  relay: typeof import("@/app/api/relay/[provider]/[...path]/route");
   db: typeof import("./db");
   schema: typeof import("./db/schema");
 };
@@ -29,6 +30,7 @@ beforeAll(async () => {
     auth: await import("@/app/api/auth/[...all]/route"),
     data: await import("@/app/api/data/route"),
     item: await import("@/app/api/data/[name]/route"),
+    relay: await import("@/app/api/relay/[provider]/[...path]/route"),
     db: await import("./db"),
     schema: await import("./db/schema"),
   };
@@ -64,6 +66,11 @@ function client(ip: string) {
     },
     getData: () => r.data.GET(new Request(`${BASE}/api/data`, { headers: headers() })),
     eraseData: () => r.data.DELETE(new Request(`${BASE}/api/data`, { method: "DELETE", headers: headers() })),
+    relay: (provider: string, path: string[]) =>
+      r.relay.POST(
+        new Request(`${BASE}/api/relay/${provider}/${path.join("/")}`, { method: "POST", headers: headers({ "content-type": "application/json", authorization: "Bearer fake" }), body: "{}" }),
+        { params: Promise.resolve({ provider, path }) },
+      ),
     put: (name: string, value: unknown, extra: Record<string, string> = {}) =>
       r.item.PUT(
         new Request(`${BASE}/api/data/${name}`, { method: "PUT", headers: headers({ "content-type": "application/json", ...extra }), body: typeof value === "string" ? value : JSON.stringify(value) }),
@@ -232,5 +239,16 @@ describe("each student's data", () => {
     const { eq } = await import("drizzle-orm");
     const left = await (await r.db.getDb()).select().from(r.schema.user).where(eq(r.schema.user.email, "d@example.com"));
     expect(left).toHaveLength(0);
+  });
+});
+
+describe("the AI relay", () => {
+  it("is only for signed-in students, and only for allowed provider addresses", async () => {
+    const out = client("10.2.0.1");
+    expect((await out.relay("groq", ["chat", "completions"])).status).toBe(401);
+    const a = await verifiedUser("relay@example.com", "10.2.0.2");
+    expect((await a.relay("groq", ["files"])).status).toBe(404);
+    expect((await a.relay("example", ["chat", "completions"])).status).toBe(404);
+    expect((await a.relay("groq", ["..", "..", "admin"])).status).toBe(404);
   });
 });
