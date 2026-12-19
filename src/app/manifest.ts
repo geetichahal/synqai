@@ -10,9 +10,9 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/chat",
     scope: "/",
     display: "standalone",
-    background_color: "#07070d",
-    theme_color: "#07070d",
-    categories: ["education", "productivity"],
+    background_color: "#090d10",
+    theme_color: "#090d10",
+    categories: ["productivity", "utilities"],
     icons: [
       { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
       { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },

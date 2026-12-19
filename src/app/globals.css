@@ -11,28 +11,48 @@
  * soft shadows. No gradients behind content; colour is kept for meaning
  * (the accent for actions, ok/warn/danger for status, series for charts).
  */
+/*
+ * SynqAI design tokens. Minimal, intelligent, synchronized: slate neutrals,
+ * one teal family, quiet borders, soft shadows. Colour carries meaning only
+ * (teal for actions and brand, ok/warn/danger for status, series for charts).
+ *
+ * Brand: #0D9488 (primary teal) and #2DD4BF (bright mint). In light mode,
+ * text and button fills use a deeper teal (#0F766E) because white on #0D9488
+ * is only 3.7:1; #0D9488 stays for the logo, fills and focus rings.
+ * In dark mode, secondary text is a lighter slate (#94A3B8, 7.6:1) because
+ * #64748B on #090D10 is only 4.1:1. Every text pairing here is at least 4.5:1.
+ */
 :root,
 [data-theme="light"] {
   color-scheme: light;
-  --bg: #f7f7f8;
+  --bg: #f8fafc;
   --surface: #ffffff;
-  --surface-2: #f1f1f3;
-  --line: #e3e3e8;
-  --text: #17171c;
-  --muted: #6b6b76;
+  --surface-2: #f1f5f9;
+  --surface-3: #e8eef4;
+  --line: #e2e8f0;
+  --line-strong: #cbd5e1;
+  --text: #0f172a;
+  --muted: #64748b;
+  --brand: #0d9488;
+  --mint: #2dd4bf;
   --accent: #0f766e;
-  --accent-2: #14b8a6;
-  --accent-soft: #e6f4f2;
+  --accent-hover: #115e59;
+  --accent-2: #0d9488;
+  --accent-soft: #e6f6f3;
   --on-accent: #ffffff;
-  --user-bubble: #ecf6f4;
+  --user-bubble: #e8f5f2;
   --ok: #047857;
   --warn: #b45309;
   --danger: #c2410c;
+  --corner-sm: 8px;
   --radius: 12px;
+  --corner-lg: 16px;
   --border-width: 1px;
-  --shadow: 0 1px 2px rgb(23 23 28 / 0.04), 0 4px 16px -8px rgb(23 23 28 / 0.08);
-  --glow: 0 0 0 3px rgb(15 118 110 / 0.18);
-  --display-font: var(--font-inter);
+  --elev-sm: 0 1px 2px rgb(15 23 42 / 0.05);
+  --shadow: 0 1px 2px rgb(15 23 42 / 0.04), 0 4px 16px -8px rgb(15 23 42 / 0.1);
+  --elev-lg: 0 2px 6px rgb(15 23 42 / 0.05), 0 16px 40px -12px rgb(15 23 42 / 0.18);
+  --glow: 0 0 0 3px rgb(13 148 136 / 0.22);
+  --display-font: var(--font-space);
   --font-body: var(--font-inter);
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --backdrop: none;
@@ -49,25 +69,34 @@
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0b0b0d;
-  --surface: #131316;
-  --surface-2: #1b1b1f;
-  --line: #2a2a30;
-  --text: #ededf0;
-  --muted: #9d9da8;
+  --bg: #090d10;
+  --surface: #151c20;
+  --surface-2: #1c252a;
+  --surface-3: #232e34;
+  --line: #243038;
+  --line-strong: #33424b;
+  --text: #e6edf0;
+  --muted: #94a3b8;
+  --brand: #0d9488;
+  --mint: #2dd4bf;
   --accent: #2dd4bf;
+  --accent-hover: #5eead4;
   --accent-2: #5eead4;
-  --accent-soft: #10302d;
+  --accent-soft: #0e2b29;
   --on-accent: #042f2e;
-  --user-bubble: #142624;
+  --user-bubble: #11292a;
   --ok: #34d399;
   --warn: #fbbf24;
   --danger: #fb923c;
+  --corner-sm: 8px;
   --radius: 12px;
+  --corner-lg: 16px;
   --border-width: 1px;
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -12px rgb(0 0 0 / 0.5);
-  --glow: 0 0 0 3px rgb(45 212 191 / 0.22);
-  --display-font: var(--font-inter);
+  --elev-sm: 0 1px 2px rgb(0 0 0 / 0.35);
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -12px rgb(0 0 0 / 0.55);
+  --elev-lg: 0 2px 8px rgb(0 0 0 / 0.35), 0 24px 48px -16px rgb(0 0 0 / 0.7);
+  --glow: 0 0 0 3px rgb(45 212 191 / 0.25);
+  --display-font: var(--font-space);
   --font-body: var(--font-inter);
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --backdrop: none;
@@ -92,6 +121,11 @@
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-line-strong: var(--line-strong);
+  --color-brand: var(--brand);
+  --color-mint: var(--mint);
+  --color-accent-hover: var(--accent-hover);
   --color-line: var(--line);
   --color-text: var(--text);
   --color-muted: var(--muted);
@@ -103,7 +137,11 @@
   --color-warn: var(--warn);
   --color-danger: var(--danger);
   --radius-theme: var(--radius);
+  --radius-theme-sm: var(--corner-sm);
+  --radius-theme-lg: var(--corner-lg);
   --shadow-theme: var(--shadow);
+  --shadow-theme-sm: var(--elev-sm);
+  --shadow-theme-lg: var(--elev-lg);
   --shadow-glow: var(--glow);
   --font-display: var(--display-font);
   --font-sans: var(--font-body);
@@ -121,6 +159,25 @@ body {
   color: var(--text);
   font-family: var(--font-body), system-ui, sans-serif;
 }
+
+/* Headings in Space Grotesk, tightened slightly. */
+h1, h2, h3, .font-display {
+  font-family: var(--display-font), var(--font-body), system-ui, sans-serif;
+  letter-spacing: -0.02em;
+}
+
+::selection { background: color-mix(in oklab, var(--brand) 28%, transparent); }
+
+/* One focus ring everywhere, for keyboard users only. */
+:where(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+  border-radius: var(--corner-sm);
+}
+:where(input, textarea):focus-visible { outline: none; }
+
+/* Quiet scrollbars that follow the theme. */
+* { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
 
 /* Smooth recolour when the theme changes (but not on first paint). */
 html.theme-transition,
@@ -162,7 +219,7 @@ html.theme-transition * {
 .prose-chat li + li { margin-top: 0.25em; }
 .prose-chat a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 .prose-chat strong { font-weight: 700; }
-.prose-chat blockquote { border-left: 3px solid var(--accent); padding-left: 1em; color: var(--muted); }
+.prose-chat blockquote { border-left: 3px solid var(--brand); padding: 0.1em 0 0.1em 1em; color: var(--muted); }
 .prose-chat code {
   font-family: var(--font-jetbrains), monospace;
   font-variant-ligatures: none; /* show <= as typed, not as ≤ */
@@ -174,18 +231,36 @@ html.theme-transition * {
 .prose-chat pre {
   background: var(--surface-2);
   border: var(--border-width) solid var(--line);
-  border-radius: calc(var(--radius) - 4px);
+  border-radius: var(--corner-sm);
   padding: 0.9em 1em;
   overflow-x: auto;
 }
-.prose-chat pre code { background: none; padding: 0; font-size: 0.85em; }
-.prose-chat table { border-collapse: collapse; display: block; overflow-x: auto; }
+.prose-chat pre code { background: none; padding: 0; font-size: 0.85em; line-height: 1.65; }
+/* Code block with a header (language and Copy), see Markdown.tsx */
+.prose-chat .code-block { border: var(--border-width) solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--surface-2); }
+.prose-chat .code-block pre { border: 0; border-radius: 0; margin: 0; background: transparent; }
+.prose-chat .code-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+  padding: 0.3rem 0.4rem 0.3rem 0.9rem;
+  border-bottom: var(--border-width) solid var(--line);
+  background: var(--surface-3);
+  font-family: var(--font-jetbrains), monospace; font-size: 0.72rem; color: var(--muted);
+}
+.prose-chat .table-wrap { overflow-x: auto; border: var(--border-width) solid var(--line); border-radius: var(--radius); }
+.prose-chat table { border-collapse: collapse; width: 100%; font-size: 0.92em; }
 .prose-chat th,
-.prose-chat td { border: var(--border-width) solid var(--line); padding: 0.4em 0.7em; text-align: left; }
-.prose-chat th { background: var(--surface-2); }
+.prose-chat td { border-bottom: var(--border-width) solid var(--line); padding: 0.55em 0.85em; text-align: left; vertical-align: top; }
+.prose-chat th { background: var(--surface-2); font-weight: 600; font-size: 0.92em; }
+.prose-chat tr:last-child td { border-bottom: 0; }
+.prose-chat tbody tr:nth-child(even) td { background: color-mix(in oklab, var(--surface-2) 45%, transparent); }
+.prose-chat hr { border: 0; border-top: var(--border-width) solid var(--line); margin: 1.4em 0; }
 
 /* Maths: wide formulas scroll instead of overflowing on phones */
-.prose-chat .katex-display { overflow-x: auto; overflow-y: hidden; padding: 0.25em 0; }
+.prose-chat .katex-display {
+  overflow-x: auto; overflow-y: hidden;
+  padding: 0.7em 1em; margin: 0.9em 0;
+  background: var(--surface-2); border-radius: var(--corner-sm);
+}
 .prose-chat .katex { font-size: 1.08em; }
 
 /* Blinking caret while a reply streams in */
@@ -222,6 +297,36 @@ html.theme-transition * {
   background: repeating-linear-gradient(180deg, var(--accent) 0 8px, transparent 8px 16px);
   animation: flow-y 0.8s linear infinite;
 }
+
+/*
+ * SyncNodes: three models on one loop (components/SyncNodes.tsx).
+ * idle: the active node breathes. processing: a pulse travels the loop.
+ * switching: the active ring hops node to node. done: one soft ripple.
+ * error: one node turns to warning, the loop goes dashed. All of it stops
+ * under prefers-reduced-motion (rule below).
+ */
+.sn-orbit { transition: stroke 300ms var(--ease); }
+.sn-pulse { transform-origin: 20px 20px; animation: sn-spin 1.6s linear infinite; }
+.sn-hop { transform-origin: 20px 20px; animation: sn-hop 1.8s var(--ease) infinite; }
+.sn-breathe { animation: sn-breathe 3.2s ease-in-out infinite; }
+.sn-ripple { transform-origin: 20px 20px; animation: sn-ripple 900ms var(--ease) 1 both; }
+.sn-node { transition: fill 300ms var(--ease), opacity 300ms var(--ease); }
+@keyframes sn-spin { to { transform: rotate(360deg); } }
+@keyframes sn-hop {
+  0%, 18% { transform: rotate(0deg); }
+  33%, 51% { transform: rotate(120deg); }
+  66%, 84% { transform: rotate(240deg); }
+  100% { transform: rotate(360deg); }
+}
+@keyframes sn-breathe { 0%, 100% { opacity: 0.35; } 50% { opacity: 0.9; } }
+@keyframes sn-ripple { from { opacity: 0.7; transform: scale(0.6); } to { opacity: 0; transform: scale(1.35); } }
+
+/* Status text that fades as it changes (chat status pill). */
+@keyframes fade-in { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }
+.animate-fade { animation: fade-in 260ms var(--ease) both; }
+
+/* Quota bars ease to their new width. */
+.bar-ease { transition: width 600ms var(--ease), background-color 300ms var(--ease); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }

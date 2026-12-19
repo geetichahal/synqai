@@ -1,7 +1,10 @@
 "use client";
+import { ArrowRight, Code, Columns2, KeyRound, ListOrdered, Mic, Paperclip, Plus, RefreshCw, Repeat2, Sigma, Table2, Trash2, WifiOff, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { CHAT_LIMIT_EVENT } from "@/lib/client/account";
+import { SyncNodes } from "@/components/SyncNodes";
+import { buttonPrimary, buttonSecondary } from "@/components/ui";
+import { CHAT_LIMIT_EVENT, useAccount } from "@/lib/client/account";
 import { chatStore, ensureLoaded, newChat, useOpenChat } from "@/lib/client/chats";
 import { keysStore, STORAGE_FULL_EVENT, useStore } from "@/lib/client/store";
 import { useChat } from "@/lib/client/use-chat";
@@ -9,6 +12,7 @@ import type { FileText } from "@/lib/files/files";
 import { useOnline } from "@/lib/client/pwa";
 import { useNow } from "@/lib/client/use-now";
 import { BudgetAlert } from "./BudgetAlert";
+import { ChatStatus, QuotaChip } from "./ChatStatus";
 import { ComparePicker, useCompare } from "./ComparePicker";
 import { OrderPicker } from "./OrderPicker";
 import { Composer } from "./Composer";
@@ -20,11 +24,19 @@ import { PaidConfirm } from "./PaidConfirm";
  * Example questions on the empty chat, each one showing off something SynqAI
  * does. Clicking one sends the question as it is.
  */
-const SUGGESTIONS = [
-  { feature: "Knows who's answering", text: "Which AI model is answering me right now?" },
-  { feature: "Math, properly typeset", text: "Solve x² − 5x + 6 = 0 step by step, with the formula you used" },
-  { feature: "Code with highlighting", text: "Write binary search in Python and explain each line" },
-  { feature: "Tables at a glance", text: "Compare renting and buying a home in a simple table" },
+const SUGGESTIONS: { feature: string; text: string; icon: LucideIcon }[] = [
+  { feature: "Knows who's answering", text: "Which AI model is answering me right now?", icon: Repeat2 },
+  { feature: "Maths, properly typeset", text: "Solve x² − 5x + 6 = 0 step by step, with the formula you used", icon: Sigma },
+  { feature: "Code you can copy", text: "Write binary search in Python and explain each line", icon: Code },
+  { feature: "Tables at a glance", text: "Compare renting and buying a home in a simple table", icon: Table2 },
+];
+
+/** Short tips under the suggestions: what else the chat can do. */
+const TIPS: { icon: LucideIcon; label: string; detail: string }[] = [
+  { icon: ListOrdered, label: "First", detail: "choose who answers first" },
+  { icon: Columns2, label: "Compare", detail: "ask 2–3 models at once" },
+  { icon: Paperclip, label: "Attach", detail: "PDF, Word, text or CSV" },
+  { icon: Mic, label: "Speak", detail: "type with your voice" },
 ];
 
 export function ChatApp() {
@@ -94,21 +106,21 @@ export function ChatApp() {
 
   return (
     <div className="flex min-h-[calc(100dvh-3.5rem)] flex-col md:min-h-dvh">
-      <header className="sticky top-14 z-20 border-b-[length:var(--border-width)] border-line bg-bg/90 backdrop-blur md:top-0">
+      <header className="sticky top-14 z-20 border-b-[length:var(--border-width)] border-line bg-bg md:top-0">
         <div className="mx-auto flex h-14 max-w-3xl items-center gap-2 px-4">
-          <div className="flex min-w-0 flex-1">
-            <ModelPicker disabled={busy} />
+          <ModelPicker disabled={busy} />
+          <div className="flex min-w-0 flex-1 pl-1">
+            <ChatStatus live={live} last={messages.at(-1)} />
           </div>
+          {hasKeys && <QuotaChip />}
           {messages.length > 0 && (
             <button
               onClick={clear}
               disabled={busy}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border-theme bg-surface px-3 text-sm font-medium transition hover:bg-surface-2 disabled:opacity-40 md:hidden"
+              aria-label="New chat"
+              className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border-theme bg-surface text-accent shadow-theme-sm transition hover:bg-surface-2 disabled:opacity-40 md:hidden"
             >
-              <svg viewBox="0 0 20 20" className="size-4" aria-hidden="true">
-                <path d="M10 4v12M4 10h12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-              </svg>
-              New chat
+              <Plus className="size-4" aria-hidden="true" />
             </button>
           )}
         </div>
@@ -116,26 +128,24 @@ export function ChatApp() {
 
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 pb-56 pt-6" style={dockHeight ? { paddingBottom: dockHeight + 24 } : undefined} role="log" aria-live="polite" aria-busy={busy}>
         {status === "loading" ? (
-          <p className="flex items-center justify-center gap-3 pt-[20vh] text-sm text-muted" role="status">
-            <span className="size-4 animate-spin rounded-full border-2 border-accent border-t-transparent" aria-hidden="true" />
+          <p className="flex flex-col items-center justify-center gap-3 pt-[20vh] text-sm text-muted" role="status">
+            <SyncNodes state="processing" className="size-10" />
             Opening chat…
           </p>
         ) : status === "error" ? (
-          <div className="pt-[20vh] text-center" role="alert">
-            <p className="font-medium">Couldn&apos;t open this chat</p>
-            <p className="mt-1 text-sm text-muted">Check your internet connection, then try again.</p>
-            <button type="button" onClick={() => chatId && void ensureLoaded(chatId)} className="mt-4 text-sm font-medium text-accent underline underline-offset-4">
+          <StateNote icon={<SyncNodes state="error" className="size-10" />} title="Couldn't open this chat" text="Check your internet connection, then try again.">
+            <button type="button" onClick={() => chatId && void ensureLoaded(chatId)} className={buttonSecondary}>
+              <RefreshCw className="size-4" aria-hidden="true" />
               Try again
             </button>
-          </div>
+          </StateNote>
         ) : status === "missing" ? (
-          <div className="pt-[20vh] text-center" role="alert">
-            <p className="font-medium">This chat was deleted</p>
-            <p className="mt-1 text-sm text-muted">It may have been deleted on another device.</p>
-            <button type="button" onClick={newChat} className="mt-4 text-sm font-medium text-accent underline underline-offset-4">
+          <StateNote icon={<Trash2 className="size-6 text-muted" />} title="This chat was deleted" text="It may have been deleted on another device.">
+            <button type="button" onClick={newChat} className={buttonPrimary}>
+              <Plus className="size-4" aria-hidden="true" />
               Start a new chat
             </button>
-          </div>
+          </StateNote>
         ) : all.length === 0 ? (
           <EmptyState hasKeys={hasKeys} onPick={ask} />
         ) : (
@@ -147,11 +157,12 @@ export function ChatApp() {
         )}
       </main>
 
-      <div ref={dockRef} className="fixed inset-x-0 bottom-0 z-10 bg-gradient-to-t from-bg via-bg to-bg/0 pb-4 pt-6 md:left-60">
+      <div ref={dockRef} className="fixed inset-x-0 bottom-0 z-10 bg-gradient-to-t from-bg via-bg to-bg/0 pb-[max(1rem,env(safe-area-inset-bottom))] pt-6 transition-[left] duration-200 ease-theme md:left-[var(--sidebar-w)]">
         <div className="mx-auto max-w-3xl px-4">
           <BudgetAlert />
           {!online && (
-            <p role="status" className="mb-2 rounded-full border-theme bg-surface px-4 py-2 text-center text-xs text-warn shadow-theme">
+            <p role="status" className="mb-2 flex items-center justify-center gap-2 rounded-full border-theme bg-surface px-4 py-2 text-center text-xs text-warn shadow-theme-sm">
+              <WifiOff className="size-3.5 shrink-0" aria-hidden="true" />
               You&apos;re offline. Chats you&apos;ve opened are here; new answers need the internet.
             </p>
           )}
@@ -175,9 +186,7 @@ export function ChatApp() {
               </div>
             ))}
           {canWrite && <Composer busy={busy} hasHistory={messages.length > 0} onSend={ask} onStop={stop} />}
-          <p className="mt-2 text-center text-[11px] text-muted">
-            Free models can make mistakes. Your chats and keys are saved to your account.
-          </p>
+          <p className="mt-2 text-center text-[11px] text-muted">Free models can make mistakes. Your chats and keys are saved to your account.</p>
         </div>
       </div>
 
@@ -186,43 +195,80 @@ export function ChatApp() {
   );
 }
 
-function EmptyState({ hasKeys, onPick }: { hasKeys: boolean; onPick: (t: string) => void }) {
+function StateNote({ icon, title, text, children }: { icon: React.ReactNode; title: string; text: string; children: React.ReactNode }) {
   return (
-    <div className="animate-rise mx-auto max-w-xl pt-[12vh] text-center">
-      <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-        Every free AI.{" "}
-        <span className="whitespace-nowrap text-accent">One chat.</span>
+    <div className="animate-rise flex flex-col items-center pt-[18vh] text-center" role="alert">
+      <span className="grid size-16 place-items-center rounded-full bg-surface-2">{icon}</span>
+      <p className="mt-4 font-display text-lg font-semibold">{title}</p>
+      <p className="mt-1 text-sm text-muted">{text}</p>
+      <div className="mt-5">{children}</div>
+    </div>
+  );
+}
+
+function EmptyState({ hasKeys, onPick }: { hasKeys: boolean; onPick: (t: string) => void }) {
+  const { user } = useAccount();
+  const first = user?.name.trim().split(/\s+/)[0];
+  return (
+    <div className="animate-rise mx-auto max-w-2xl pt-[9vh] text-center">
+      <span className="mx-auto grid size-16 place-items-center rounded-2xl border-theme bg-surface shadow-theme-sm">
+        <SyncNodes state="idle" className="size-10" />
+      </span>
+      {first && <p className="mt-6 text-sm font-medium text-accent">Hi {first}</p>}
+      <h1 className={`${first ? "mt-1.5" : "mt-6"} text-3xl font-semibold tracking-tight sm:text-[40px] sm:leading-[1.1]`}>
+        Every free AI. <span className="whitespace-nowrap text-accent">One chat.</span>
       </h1>
       <p className="mx-auto mt-3 max-w-md text-[15px] leading-relaxed text-muted">
         When one model&apos;s free quota runs out, the next one takes over, and your conversation keeps going.
       </p>
       {hasKeys ? (
-        <div className="mt-10 grid gap-3 sm:grid-cols-2">
-          {SUGGESTIONS.map((s) => (
-            <button
-              key={s.text}
-              onClick={() => onPick(s.text)}
-              className="rounded-theme border-theme bg-surface px-4 py-3 text-left transition hover:border-accent/40 hover:bg-surface-2"
-            >
-              <span className="block text-xs font-medium text-accent">{s.feature}</span>
-              <span className="mt-1 block text-sm leading-snug">{s.text}</span>
-            </button>
-          ))}
-          <p className="text-xs leading-relaxed text-muted sm:col-span-2">
-            SynqAI picks a model for you. Choose which one it tries first with{" "}
-            <span className="font-medium text-text">First</span> above the message box, or fix one model from{" "}
-            <span className="font-medium text-text">Auto</span> at the top. Also try: attach a PDF or Word file with the
-            paperclip, speak your question with the mic, or turn on <span className="font-medium text-text">Compare</span>{" "}
-            above the message box to ask two models at once.
-          </p>
-        </div>
+        <>
+          <div className="mt-9 grid gap-2.5 text-left sm:grid-cols-2">
+            {SUGGESTIONS.map((s) => {
+              const Icon = s.icon;
+              return (
+                <button
+                  key={s.text}
+                  onClick={() => onPick(s.text)}
+                  className="group flex gap-3 rounded-theme-lg border-theme bg-surface p-3.5 text-left shadow-theme-sm transition hover:-translate-y-px hover:border-accent/40 hover:shadow-theme"
+                >
+                  <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent" aria-hidden="true">
+                    <Icon className="size-4" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-xs font-medium text-accent">{s.feature}</span>
+                    <span className="mt-0.5 block text-sm leading-snug">{s.text}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <ul className="mt-6 flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs text-muted" aria-label="Also try">
+            {TIPS.map((t) => {
+              const Icon = t.icon;
+              return (
+                <li key={t.label} className="inline-flex items-center gap-1.5">
+                  <Icon className="size-3.5 text-accent" aria-hidden="true" />
+                  <span>
+                    <span className="font-medium text-text">{t.label}</span> {t.detail}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </>
       ) : (
-        <Link
-          href="/setup"
-          className="mt-8 inline-flex h-10 items-center rounded-lg bg-accent px-5 text-sm font-medium text-on-accent transition hover:opacity-90"
-        >
-          Add your first free key →
-        </Link>
+        <div className="mx-auto mt-9 max-w-sm rounded-theme-lg border-theme bg-surface p-5 text-left shadow-theme-sm">
+          <p className="flex items-center gap-2 text-sm font-semibold">
+            <KeyRound className="size-4 text-accent" aria-hidden="true" />
+            Add a free key to start
+          </p>
+          <p className="mt-1 text-sm text-muted">Gemini or Groq take about a minute. The setup page shows exactly where to click.</p>
+          <Link href="/setup" className={`${buttonPrimary} mt-4 w-full`}>
+            Add your first free key
+            <ArrowRight className="size-4" aria-hidden="true" />
+          </Link>
+        </div>
       )}
     </div>
   );

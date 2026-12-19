@@ -3,10 +3,12 @@
  * Sign-up, log-in, email confirmation, and password reset pages.
  * The server (Better Auth, /api/auth/*) does the work; these are the forms.
  */
+import { ChevronRight, CloudCheck, KeyRound, Lock, Mail } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Logo } from "@/components/Logo";
+import { SyncNodes } from "@/components/SyncNodes";
 import { ThemeSwitcher } from "@/components/ThemeSwitcher";
 import { buttonPrimary, buttonSecondary, inputClass, Notice, Spinner } from "@/components/ui";
 import { authClient, lastEmail, reload, safeNext, signOut, useAccount } from "@/lib/client/account";
@@ -39,18 +41,23 @@ function AuthShell({ children }: { children: React.ReactNode }) {
         </p>
       </div>
       <aside className="hidden border-l-[length:var(--border-width)] border-line bg-surface lg:flex lg:flex-col lg:justify-center lg:px-12">
+        <div className="mb-6 grid size-14 place-items-center rounded-theme-lg border-theme bg-bg" aria-hidden="true">
+          <SyncNodes state="idle" className="size-9" />
+        </div>
         <p className="text-sm font-medium text-accent">One chat, every free model</p>
-        <p className="mt-3 text-2xl font-semibold leading-snug tracking-tight">When one AI runs out of free quota, the next one picks up the conversation.</p>
+        <p className="mt-3 font-display text-2xl font-semibold leading-snug tracking-tight">When one AI runs out of free quota, the next one picks up the conversation.</p>
         <ul className="mt-8 space-y-4 text-sm text-muted">
-          {[
-            ["Your own free keys", "Gemini, Groq, Cerebras, OpenRouter and more. Nothing to pay."],
-            ["Synced to your account", "Chats, keys and settings follow you to any device, encrypted at rest."],
-            ["Private by default", "Only you can open your workspace. Delete it any time."],
-          ].map(([t, d]) => (
+          {(
+            [
+              [KeyRound, "Your own free keys", "Gemini, Groq, Cerebras, OpenRouter and more. Nothing to pay."],
+              [CloudCheck, "Synced to your account", "Chats, keys and settings follow you to any device, encrypted at rest."],
+              [Lock, "Private by default", "Only you can open your workspace. Delete it any time."],
+            ] as const
+          ).map(([Icon, t, d]) => (
             <li key={t} className="flex gap-3">
-              <svg viewBox="0 0 20 20" className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M4.5 10.5l3.5 3.5 7.5-8" />
-              </svg>
+              <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent" aria-hidden="true">
+                <Icon className="size-4" />
+              </span>
               <span>
                 <span className="font-medium text-text">{t}.</span> {d}
               </span>
@@ -177,9 +184,7 @@ function useSignedInChooser(next: string, other: string, opts: { skip?: boolean;
           <span className="block truncate text-sm font-semibold">Continue as {user.name}</span>
           <span className="block truncate text-xs text-muted">{user.email}</span>
         </span>
-        <svg viewBox="0 0 20 20" className="size-4 shrink-0 text-muted" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M8 5l5 5-5 5" />
-        </svg>
+        <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden="true" />
       </button>
       <button type="button" disabled={leaving} onClick={switchAccount} className={`${buttonSecondary} mt-3 w-full`}>
         {leaving && <Spinner />}
@@ -210,10 +215,7 @@ function CheckInbox({ email, next, intro }: { email: string; next: string; intro
   return (
     <div>
       <div className="mb-6 flex size-11 items-center justify-center rounded-xl bg-accent-soft text-accent" aria-hidden="true">
-        <svg viewBox="0 0 20 20" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round">
-          <rect x="3" y="4.5" width="14" height="11" rx="2" />
-          <path d="M3.5 5.5L10 10.5l6.5-5" strokeLinecap="round" />
-        </svg>
+        <Mail className="size-5" />
       </div>
       <Heading
         title="Check your inbox"

@@ -3,10 +3,11 @@
  * Model leaderboard: which models work best for this user, from their
  * own answers, votes and compare picks. Everything is read from this browser.
  */
+import { ArrowRight, Trophy } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { seriesColor } from "@/components/dashboard/UsageChart";
-import { Badge, PageShell, buttonSecondary, inputClass } from "@/components/ui";
+import { Badge, PageHeader, PageShell, buttonSecondary, inputClass } from "@/components/ui";
 import { useCatalog } from "@/lib/client/actions";
 import { modelLabel, providerName } from "@/lib/client/labels";
 import { runsStore, settingsStore, useStore } from "@/lib/client/store";
@@ -73,11 +74,11 @@ export function LeaderboardView() {
 
   return (
     <PageShell wide>
-      <h1 className="text-2xl font-semibold tracking-tight">Leaderboard</h1>
-      <p className="mt-1 max-w-2xl text-sm text-muted">
-        Which models work best for you, from your own chats: your 👍 and 👎, the answers you pick in compare mode, how often a model fails,
-        and how fast it starts answering. Counted from your own chats only.
-      </p>
+      <PageHeader
+        icon={Trophy}
+        title="Leaderboard"
+        description="Which models work best for you, from your own chats: your 👍 and 👎, the answers you pick in compare mode, how often a model fails, and how fast it starts answering. Counted from your own chats only."
+      />
 
       {now === 0 ? (
         <p className="mt-10 text-sm text-muted">Loading…</p>
@@ -134,7 +135,7 @@ export function LeaderboardView() {
                   key={t.id}
                   type="button"
                   onClick={() => setTopic(t.id)}
-                  className={`rounded-theme border-theme bg-surface p-4 text-left shadow-theme transition hover:border-accent/40 ${
+                  className={`rounded-theme-lg border-theme bg-surface p-4 text-left shadow-theme-sm transition hover:border-accent/40 ${
                     topic === t.id ? "" : ""
                   }`}
                 >
@@ -205,7 +206,7 @@ export function LeaderboardView() {
             </>
           )}
 
-          <details className="mt-10 rounded-theme border-theme bg-surface p-4 text-sm shadow-theme">
+          <details className="mt-10 rounded-theme-lg border-theme bg-surface p-4 text-sm shadow-theme-sm">
             <summary className="cursor-pointer font-semibold">How the score works</summary>
             <ul className="mt-3 list-disc space-y-1.5 pl-5 text-muted">
               <li>
@@ -297,7 +298,7 @@ function Table({
   const sort = (id: RankBy) => (by === id ? ("descending" as const) : undefined);
   const th = "px-3 py-2 text-left text-xs font-medium text-muted";
   return (
-    <div className="mt-4 hidden overflow-hidden rounded-theme border-theme bg-surface shadow-theme md:block">
+    <div className="mt-4 hidden overflow-hidden rounded-theme-lg border-theme bg-surface shadow-theme-sm md:block">
       <table className="w-full text-sm">
         <thead className="border-b-[length:var(--border-width)] border-grid">
           <tr>
@@ -351,7 +352,7 @@ function Table({
 
 function MobileRow({ row: r, rank, first, canTry, onTryFirst }: { row: Row; rank: number; first: boolean; canTry: boolean; onTryFirst: () => void }) {
   return (
-    <li className="rounded-theme border-theme bg-surface p-4 shadow-theme">
+    <li className="rounded-theme-lg border-theme bg-surface p-4 shadow-theme-sm">
       <div className="flex items-start gap-3">
         <span className="font-display text-2xl font-semibold tabular-nums text-muted">{rank}</span>
         <div className="min-w-0 flex-1">
@@ -393,14 +394,15 @@ function MobileRow({ row: r, rank, first, canTry, onTryFirst }: { row: Row; rank
 
 function Empty() {
   return (
-    <div className="mt-10 rounded-theme border-theme bg-surface p-6 text-sm shadow-theme">
+    <div className="mt-10 rounded-theme-lg border-theme bg-surface p-6 text-sm shadow-theme-sm">
       <p className="font-semibold">No answers yet</p>
       <p className="mt-1 text-muted">
         Chat as usual, and rate answers with 👍 or 👎. Try compare mode too: the answer you choose counts as a vote. After a few answers from a
         model, it shows up here, ranked for code, maths, writing and everyday questions.
       </p>
-      <Link href="/chat" className="mt-4 inline-block font-semibold text-accent hover:underline">
-        Go to chat →
+      <Link href="/chat" className="mt-4 inline-flex items-center gap-1.5 font-semibold text-accent hover:underline">
+        Go to chat
+        <ArrowRight className="size-4" aria-hidden="true" />
       </Link>
     </div>
   );

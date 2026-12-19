@@ -1,8 +1,9 @@
 "use client";
 /** View, edit and clear what SynqAI remembers: notes about the user and the open chat's summary. */
+import { Bookmark } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { PageShell, Toggle, buttonPrimary, buttonSecondary, inputClass } from "@/components/ui";
+import { PageHeader, PageShell, Toggle, buttonPrimary, buttonSecondary, inputClass } from "@/components/ui";
 import { chatIndexStore, chatStore, ensureLoaded, getSummary, setSummary, useOpenChat } from "@/lib/client/chats";
 import { memoryStore, useStore } from "@/lib/client/store";
 import { useNow } from "@/lib/client/use-now";
@@ -36,13 +37,13 @@ export function MemoryView() {
 
   return (
     <PageShell>
-      <h1 className="text-2xl font-semibold tracking-tight">Memory</h1>
-      <p className="mt-2 text-sm text-muted">
-        SynqAI keeps a short summary of long chats and a few notes about you, so whichever model answers next, on any provider, knows the
-        context without being sent the whole chat again. It&apos;s saved privately to your account and sent only to the model that answers.
-      </p>
+      <PageHeader
+        icon={Bookmark}
+        title="Memory"
+        description="SynqAI keeps a short summary of long chats and a few notes about you, so whichever model answers next, on any provider, knows the context without being sent the whole chat again. It's saved privately to your account and sent only to the model that answers."
+      />
 
-      <div className="mt-6 flex items-center gap-4 rounded-theme border-theme bg-surface p-4 shadow-theme">
+      <div className="flex items-center gap-4 rounded-theme-lg border-theme bg-surface p-4 shadow-theme-sm">
         <div className="flex-1">
           <p className="font-semibold">Use memory</p>
           <p className="text-xs text-muted">

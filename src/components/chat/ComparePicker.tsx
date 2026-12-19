@@ -1,4 +1,5 @@
 "use client";
+import { Columns2 } from "lucide-react";
 /** Compare mode switch and model chips, above the message box. */
 import Link from "next/link";
 import { useMemo } from "react";
@@ -40,7 +41,7 @@ export function ComparePicker({ disabled }: { disabled: boolean }) {
   return (
     <div
       className={`mb-2 flex items-center gap-1.5 text-xs ${
-        on ? "overflow-x-auto rounded-full border-theme bg-surface p-1 shadow-theme [scrollbar-width:none] sm:flex-wrap sm:rounded-theme" : ""
+        on ? "overflow-x-auto rounded-full border-theme bg-surface p-1 shadow-theme-sm [scrollbar-width:none] sm:flex-wrap sm:rounded-theme-lg" : ""
       }`}
     >
       <button
@@ -49,12 +50,10 @@ export function ComparePicker({ disabled }: { disabled: boolean }) {
         disabled={disabled}
         onClick={() => save({ on: !on, models: picks })}
         className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border-theme px-3 py-1 font-semibold transition disabled:opacity-50 ${
-          on ? "bg-accent text-on-accent " : "bg-surface text-muted hover:text-text"
+          on ? "border-transparent bg-accent text-on-accent" : "bg-surface text-muted shadow-theme-sm hover:text-text"
         }`}
       >
-        <svg viewBox="0 0 20 20" className="size-3.5" aria-hidden="true">
-          <path d="M7 4v12M13 4v12M3 8l4-4 4 4M9 12l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <Columns2 className="size-3.5" aria-hidden="true" />
         Compare
       </button>
 

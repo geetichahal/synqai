@@ -1,3 +1,4 @@
+import { Brain } from "lucide-react";
 import Link from "next/link";
 import type { MemoryUse } from "@/lib/memory/memory";
 
@@ -9,7 +10,8 @@ export function MemoryUsed({ memory }: { memory: MemoryUse }) {
   ].filter(Boolean);
   if (parts.length === 0) return null;
   return (
-    <Link href="/memory" className="hover:text-text hover:underline" title="What the model was told from memory">
+    <Link href="/memory" className="inline-flex items-center gap-1 hover:text-text hover:underline" title="What the model was told from memory">
+      <Brain className="size-3.5" aria-hidden="true" />
       Memory: {parts.join(" · ")}
     </Link>
   );

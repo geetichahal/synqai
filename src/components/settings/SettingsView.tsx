@@ -1,4 +1,5 @@
 "use client";
+import { ChevronUp, Settings, TriangleAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { KeyCard } from "@/components/setup/KeyCard";
@@ -37,7 +38,7 @@ const SECTIONS = [
 export function SettingsView() {
   return (
     <PageShell>
-      <PageHeader title="Settings" description="Your account, keys, models, limits and data." />
+      <PageHeader icon={Settings} title="Settings" description="Your account, keys, models, limits and data." />
       <nav aria-label="Settings sections" className="-mt-4 flex flex-wrap gap-1.5">
         {SECTIONS.map(([id, label]) => (
           <a key={id} href={`#${id}`} className="rounded-md border-theme bg-surface px-2.5 py-1 text-[13px] text-muted transition hover:bg-surface-2 hover:text-text">
@@ -103,7 +104,7 @@ function ModelsSection() {
         return (
           <div key={lane} className="mb-6">
             <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted">{lane === "free" ? "Free" : "Paid"}</p>
-            <ol className="divide-y-[length:var(--border-width)] divide-line overflow-hidden rounded-theme border-theme bg-surface shadow-theme">
+            <ol className="divide-y-[length:var(--border-width)] divide-line overflow-hidden rounded-theme-lg border-theme bg-surface shadow-theme-sm">
               {rows.map((r, i) => {
                 const id = `${r.provider}/${r.model}`;
                 const provider = catalog.find((p) => p.id === r.provider)!;
@@ -148,9 +149,7 @@ function ModelsSection() {
 function MoveButton({ label, up, disabled, onClick }: { label: string; up?: boolean; disabled: boolean; onClick: () => void }) {
   return (
     <button type="button" aria-label={label} disabled={disabled} onClick={onClick} className="rounded p-0.5 text-muted transition hover:text-accent disabled:opacity-25">
-      <svg viewBox="0 0 20 20" className={`size-3.5 ${up ? "" : "rotate-180"}`} aria-hidden="true">
-        <path d="M5 12l5-5 5 5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
+      <ChevronUp className={`size-3.5 ${up ? "" : "rotate-180"}`} aria-hidden="true" />
     </button>
   );
 }
@@ -215,7 +214,7 @@ function LimitsRow({
   const summary = LIMIT_FIELDS.filter(([f]) => row.limits[f]).map(([f, l]) => `${row.limits[f]!.toLocaleString()} ${l.toLowerCase()}`);
 
   return (
-    <div className="rounded-theme border-theme bg-surface shadow-theme">
+    <div className="rounded-theme-lg border-theme bg-surface shadow-theme-sm">
       <button type="button" onClick={() => setOpen((x) => !x)} aria-expanded={open} className="flex w-full items-center gap-3 px-4 py-3 text-left">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium">
@@ -272,7 +271,7 @@ function PaidSection() {
       title="Paid lane"
       intro="Paid models are used only when every free model is out. SynqAI checks the most a reply could cost before sending, so it never goes over your cap."
     >
-      <div className="space-y-4 rounded-theme border-theme bg-surface p-5 shadow-theme">
+      <div className="space-y-4 rounded-theme-lg border-theme bg-surface p-5 shadow-theme-sm">
         <div className="flex items-center justify-between gap-4">
           <span className="text-sm font-medium">Use paid models as a last resort</span>
           <Toggle checked={paid.enabled} onChange={(v) => setPaid({ enabled: v })} label="Use paid models as a last resort" />
@@ -321,10 +320,11 @@ function PaidSection() {
             <span className="absolute inset-y-0 w-0.5 bg-muted/60" style={{ left: `${warnAt * 100}%` }} aria-hidden="true" />
           </div>
           {b.level !== "ok" && (
-            <p className={`mt-2 text-xs font-medium ${b.level === "reached" ? "text-danger" : "text-warn"}`}>
+            <p className={`mt-2 flex items-center gap-1.5 text-xs font-medium ${b.level === "reached" ? "text-danger" : "text-warn"}`}>
+              <TriangleAlert className="size-3.5 shrink-0" aria-hidden="true" />
               {b.level === "reached"
-                ? "▲ Cap reached: paid replies are paused until next month. Free models still work."
-                : `▲ ${Math.round(share * 100)}% of your cap used. You'll be warned in the chat.`}
+                ? "Cap reached: paid replies are paused until next month. Free models still work."
+                : `${Math.round(share * 100)}% of your cap used. You'll be warned in the chat.`}
             </p>
           )}
         </div>
@@ -372,7 +372,7 @@ function AccountSection() {
 
   return (
     <Section id="account" title="Account" intro="Your SynqAI account. Your data is saved to it, encrypted at rest, and only you can open it.">
-      <div className="divide-y divide-line rounded-theme border-theme bg-surface">
+      <div className="divide-y divide-line rounded-theme-lg border-theme bg-surface">
         <form onSubmit={saveName} className="grid gap-3 p-5 sm:grid-cols-[180px_1fr]">
           <label htmlFor="profile-name" className="text-sm font-medium sm:pt-2.5">
             Name

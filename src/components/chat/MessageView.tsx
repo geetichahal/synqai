@@ -1,8 +1,10 @@
 "use client";
-import { SyncMark } from "@/components/Logo";
+import { ArrowLeftRight, CircleAlert, Clock, Scissors, Square } from "lucide-react";
+import { SyncNodes } from "@/components/SyncNodes";
 import { formatUsd, formatWait, modelLabel, providerName } from "@/lib/client/labels";
 import type { UiMessage } from "@/lib/client/store";
 import { CompareView } from "./CompareView";
+import { CopyButton } from "./CopyButton";
 import { Markdown } from "./Markdown";
 import { FileChip } from "./FileChip";
 import { MemoryUsed } from "./MemoryUsed";
@@ -34,7 +36,7 @@ export function MessageView({
           </ul>
         ) : null}
         <div
-          className="max-w-[85%] whitespace-pre-wrap rounded-theme rounded-br-md px-4 py-2.5 text-[15px] leading-relaxed text-text"
+          className="max-w-[85%] whitespace-pre-wrap rounded-theme-lg rounded-br-sm border border-accent/10 px-4 py-2.5 text-[15px] leading-relaxed text-text"
           style={{ background: "var(--user-bubble)" }}
         >
           {message.content}
@@ -47,11 +49,14 @@ export function MessageView({
 
   const meta = message.meta!;
   const streaming = meta.status === "streaming";
+  const nodeState = meta.status === "error" ? "error" : streaming ? (meta.switches.length > 0 && !message.content ? "switching" : "processing") : "idle";
 
   return (
     <div className="animate-rise flex gap-3">
-      <div className="mt-1 hidden sm:block">
-        <SyncMark className="size-7" spinning={streaming && !message.content} />
+      <div className="mt-0.5 hidden sm:block">
+        <span className="grid size-8 place-items-center rounded-lg border-theme bg-surface shadow-theme-sm">
+          <SyncNodes state={nodeState} className="size-6" />
+        </span>
       </div>
       <div className="min-w-0 flex-1">
         {/* Which model answered, and the models it switched away from */}
@@ -60,9 +65,10 @@ export function MessageView({
             <span className="inline-flex items-center gap-1.5 rounded-full border-theme bg-surface px-2 py-0.5 font-medium text-text">
               <span className={`size-1.5 rounded-full ${meta.lane === "paid" ? "bg-warn" : "bg-ok"}`} />
               {modelLabel(meta.provider, meta.model)}
+              {meta.lane === "paid" && <span className="font-normal text-warn">paid</span>}
             </span>
           ) : streaming ? (
-            <span>{meta.remembering ? "Updating memory…" : "Choosing a model…"}</span>
+            <span className="animate-fade">{meta.remembering ? "Updating memory…" : "Choosing a model…"}</span>
           ) : null}
           {meta.memory && <MemoryUsed memory={meta.memory} />}
           {meta.lane === "paid" && meta.costUsd !== undefined && <span>{formatUsd(meta.costUsd)}</span>}
@@ -77,10 +83,8 @@ export function MessageView({
         {meta.switches.length > 0 && (
           <ul className="mb-2 space-y-1">
             {meta.switches.map((s, i) => (
-              <li key={i} className="flex items-center gap-1.5 text-xs text-muted">
-                <svg viewBox="0 0 20 20" className="size-3.5 shrink-0 text-accent-2" aria-hidden="true">
-                  <path d="M4 6h9l-3-3M16 14H7l3 3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
+              <li key={i} className="animate-fade flex items-center gap-1.5 text-xs text-muted">
+                <ArrowLeftRight className="size-3.5 shrink-0 text-accent" aria-hidden="true" />
                 <span>
                   Switched from <strong className="font-semibold text-text">{modelLabel(s.provider, s.model)}</strong> · {s.reason}
                 </span>
@@ -90,7 +94,8 @@ export function MessageView({
         )}
 
         {meta.droppedMessages ? (
-          <p className="mb-2 text-xs text-muted">
+          <p className="mb-2 flex items-center gap-1.5 text-xs text-muted">
+            <Scissors className="size-3.5 shrink-0" aria-hidden="true" />
             {meta.droppedMessages} older message{meta.droppedMessages === 1 ? "" : "s"} left out to fit this model.
           </p>
         ) : null}
@@ -99,20 +104,32 @@ export function MessageView({
         {streaming && !message.content && <p className="caret text-muted" aria-label="Writing" />}
 
         {meta.status === "done" && meta.provider && meta.model && message.content && (
-          <div className="-ml-1.5 mt-1">
+          <div className="-ml-1.5 mt-1 flex items-center gap-0.5">
+            <CopyButton text={message.content} label="Copy answer" />
             <RateButtons rating={meta.rating} model={modelLabel(meta.provider, meta.model)} onRate={(v) => onRate(undefined, v)} />
           </div>
         )}
-        {meta.status === "stopped" && <p className="mt-2 text-xs text-muted">Stopped.</p>}
+        {meta.status === "stopped" && (
+          <p className="mt-2 inline-flex items-center gap-1.5 text-xs text-muted">
+            <Square className="size-3" aria-hidden="true" />
+            Stopped.
+          </p>
+        )}
         {meta.status === "error" && (
-          <div role="alert" className="mt-2 rounded-theme border-theme bg-surface px-4 py-3 text-sm">
-            <p className="font-medium text-danger">{meta.error}</p>
-            {meta.retryAt && meta.retryAt > now && (
-              <p className="mt-1 text-muted">The next model should be free {formatWait(meta.retryAt - now)}.</p>
-            )}
-            {meta.switches.length > 0 && (
-              <p className="mt-1 text-muted">Tried: {[...new Set(meta.switches.map((s) => providerName(s.provider)))].join(", ")}.</p>
-            )}
+          <div role="alert" className="mt-2 flex gap-3 rounded-theme-lg border border-danger/25 bg-danger/5 px-4 py-3 text-sm">
+            <CircleAlert className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden="true" />
+            <div className="min-w-0">
+              <p className="font-medium text-danger">{meta.error}</p>
+              {meta.retryAt && meta.retryAt > now && (
+                <p className="mt-1 flex items-center gap-1.5 text-muted">
+                  <Clock className="size-3.5" aria-hidden="true" />
+                  The next model should be free {formatWait(meta.retryAt - now)}.
+                </p>
+              )}
+              {meta.switches.length > 0 && (
+                <p className="mt-1 text-muted">Tried: {[...new Set(meta.switches.map((s) => providerName(s.provider)))].join(", ")}.</p>
+              )}
+            </div>
           </div>
         )}
       </div>

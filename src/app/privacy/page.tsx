@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { SiteFooter, SiteHeader } from "@/components/landing/SiteChrome";
 import { CATALOG } from "@/lib/providers/catalog";
@@ -23,8 +24,11 @@ export default function PrivacyPage() {
     <>
       <SiteHeader />
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-14">
-        <p className="text-sm font-medium text-accent">Privacy</p>
-        <h1 className="mt-2 text-4xl font-semibold tracking-tight">Your workspace is yours alone</h1>
+        <p className="inline-flex items-center gap-1.5 text-sm font-medium text-accent">
+          <ShieldCheck className="size-4" aria-hidden="true" />
+          Privacy
+        </p>
+        <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Your workspace is yours alone</h1>
         <p className="mt-4 text-lg leading-relaxed text-muted">
           Your SynqAI account keeps your keys, chats and settings so they follow you to any device. They&apos;re encrypted before they&apos;re
           stored, only returned to you after you log in, and you can download or delete them at any time.
@@ -32,7 +36,7 @@ export default function PrivacyPage() {
 
         <H2>What is saved</H2>
         <p className="text-muted">Saved to your account in SynqAI&apos;s database (only your theme stays in your browser):</p>
-        <dl className="mt-4 divide-y divide-grid rounded-theme border-theme bg-surface">
+        <dl className="mt-4 divide-y divide-grid rounded-theme-lg border-theme bg-surface">
           {STORED.map(([k, v]) => (
             <div key={k} className="grid gap-1 px-5 py-3 sm:grid-cols-[10rem_1fr]">
               <dt className="font-medium">{k}</dt>

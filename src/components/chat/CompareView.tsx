@@ -3,7 +3,9 @@
  * A compare reply: each model's answer side by side (tabs on a phone), with a
  * button to choose the one the conversation continues with.
  */
+import { Check, Columns2, Timer } from "lucide-react";
 import { useState } from "react";
+import { SyncNodes } from "@/components/SyncNodes";
 import { formatWait, modelLabel, providerName } from "@/lib/client/labels";
 import type { CompareAnswer, UiMessage } from "@/lib/client/store";
 import { Markdown } from "./Markdown";
@@ -32,9 +34,7 @@ export function CompareView({
     // Wider than the chat column on large screens, so 3 answers have room.
     <section className="animate-rise relative left-1/2 w-[min(100vw-2rem,76rem)] -translate-x-1/2" aria-label="Compared answers">
       <p className="mb-2 flex flex-wrap items-center gap-x-2 text-xs text-muted">
-        <svg viewBox="0 0 20 20" className="size-3.5 text-accent-2" aria-hidden="true">
-          <path d="M7 4v12M13 4v12M3 8l4-4 4 4M9 12l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <Columns2 className="size-3.5 text-accent" aria-hidden="true" />
         Compared {answers.length} models
         {!streaming && message.chosen !== undefined && <span>· the chat continues with the one marked ✓</span>}
         {message.meta?.memory && <MemoryUsed memory={message.meta.memory} />}
@@ -49,7 +49,7 @@ export function CompareView({
             aria-selected={i === shown}
             onClick={() => setTab(i)}
             className={`shrink-0 rounded-full border-theme px-3 py-1 text-xs font-medium transition ${
-              i === shown ? "bg-surface text-text shadow-theme" : "text-muted"
+              i === shown ? "border-accent/40 bg-surface text-text shadow-theme-sm" : "text-muted"
             }`}
           >
             {message.chosen === i && "✓ "}
@@ -96,15 +96,26 @@ function AnswerCard({
   const tokens = a.usage ? a.usage.inputTokens + a.usage.outputTokens : undefined;
   return (
     <article
-      className={`flex min-w-0 flex-col rounded-theme border-theme bg-surface shadow-theme transition ${chosen ? "" : ""} ${className}`}
+      className={`flex min-w-0 flex-col rounded-theme-lg border bg-surface shadow-theme-sm transition ${chosen ? "border-accent/50 ring-1 ring-accent/20" : "border-line"} ${className}`}
     >
-      <header className="flex items-start gap-2 border-b-[length:var(--border-width)] border-grid px-4 py-2.5">
+      <header className="flex items-center gap-2.5 border-b-[length:var(--border-width)] border-grid px-4 py-2.5">
+        <span className="size-2.5 shrink-0 rounded-full" style={{ background: `var(--series-${a.provider})` }} aria-hidden="true" />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold">{modelLabel(a.provider, a.model)}</p>
           <p className="truncate text-[11px] text-muted">{providerName(a.provider)}</p>
         </div>
-        {chosen && <span className="shrink-0 rounded-md bg-accent px-2 py-0.5 text-[11px] font-semibold text-on-accent">✓ In chat</span>}
-        {a.status === "streaming" && <span className="shrink-0 text-[11px] text-muted">Writing…</span>}
+        {chosen && (
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-on-accent">
+            <Check className="size-3" aria-hidden="true" />
+            In chat
+          </span>
+        )}
+        {a.status === "streaming" && (
+          <span className="inline-flex shrink-0 items-center gap-1 text-[11px] text-muted">
+            <SyncNodes state="processing" className="size-4" />
+            Writing…
+          </span>
+        )}
       </header>
 
       <div className="flex-1 px-4 py-3 md:max-h-[34rem] md:overflow-y-auto">
@@ -124,7 +135,12 @@ function AnswerCard({
 
       {(a.status === "done" || canChoose) && (
         <footer className="flex flex-wrap items-center gap-2 border-t-[length:var(--border-width)] border-grid px-4 py-2.5 text-[11px] text-muted">
-          {a.ms !== undefined && <span>{(a.ms / 1000).toFixed(1)} s</span>}
+          {a.ms !== undefined && (
+            <span className="inline-flex items-center gap-1">
+              <Timer className="size-3.5" aria-hidden="true" />
+              {(a.ms / 1000).toFixed(1)} s
+            </span>
+          )}
           {tokens !== undefined && (
             <span title={a.usageEstimated ? "Estimated; the provider did not report token counts" : undefined}>
               · {a.usageEstimated ? "~" : ""}
@@ -138,7 +154,7 @@ function AnswerCard({
             <button
               type="button"
               onClick={onChoose}
-              className="ml-auto rounded-full border-theme bg-surface-2 px-3 py-1 font-semibold text-text transition hover:border-accent/40"
+              className="ml-auto rounded-lg border-theme bg-surface px-3 py-1.5 font-semibold text-text shadow-theme-sm transition hover:border-accent/40 hover:text-accent"
             >
               Continue with this one
             </button>

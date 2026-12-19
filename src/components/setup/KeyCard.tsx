@@ -1,4 +1,5 @@
 "use client";
+import { ArrowUpRight, CircleCheck, CircleX, ChevronDown, Eye, EyeOff, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { Badge, buttonPrimary, buttonSecondary, inputClass } from "@/components/ui";
 import { saveKey, testKey, useCatalog, useUnavailable } from "@/lib/client/actions";
@@ -39,29 +40,40 @@ export function KeyCard({ provider, defaultOpen = false }: { provider: ProviderC
   let status: React.ReactNode = <Badge tone="muted">Not added</Badge>;
   if (testing) status = <Badge tone="accent">Checking…</Badge>;
   else if (saved && !check) status = <Badge tone="muted">Saved, not tested</Badge>;
-  else if (check?.ok) status = <Badge tone="ok">● Working</Badge>;
-  else if (check) status = <Badge tone="danger">● {check.kind === "auth" ? "Rejected" : "Couldn't check"}</Badge>;
+  else if (check?.ok)
+    status = (
+      <Badge tone="ok">
+        <CircleCheck className="size-3" aria-hidden="true" />
+        Working
+      </Badge>
+    );
+  else if (check)
+    status = (
+      <Badge tone="danger">
+        <CircleX className="size-3" aria-hidden="true" />
+        {check.kind === "auth" ? "Rejected" : "Couldn't check"}
+      </Badge>
+    );
 
   return (
-    <section className="rounded-theme border-theme bg-surface shadow-theme">
+    <section className={`rounded-theme-lg border bg-surface shadow-theme-sm transition ${open ? "border-line-strong" : "border-line"}`}>
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         className="flex w-full items-center gap-3 px-5 py-4 text-left"
       >
+        <span className="size-2.5 shrink-0 rounded-full" style={{ background: `var(--series-${provider.id})` }} aria-hidden="true" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="font-display text-base font-semibold">{provider.name}</h3>
+            <h3 className="text-base font-semibold">{provider.name}</h3>
             {provider.lane === "paid" && <Badge tone="warn">Paid</Badge>}
             {guide?.recommended && <Badge tone="accent">Recommended</Badge>}
           </div>
           {guide && <p className="mt-0.5 text-sm text-muted">{guide.pitch}</p>}
         </div>
         {status}
-        <svg viewBox="0 0 20 20" className={`size-4 shrink-0 text-muted transition ${open ? "rotate-180" : ""}`} aria-hidden="true">
-          <path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-        </svg>
+        <ChevronDown className={`size-4 shrink-0 text-muted transition ${open ? "rotate-180" : ""}`} aria-hidden="true" />
       </button>
 
       {open && (
@@ -75,7 +87,7 @@ export function KeyCard({ provider, defaultOpen = false }: { provider: ProviderC
                 <ol className="mt-2 space-y-1.5 text-sm">
                   {guide.steps.map((step, i) => (
                     <li key={i} className="flex gap-2.5">
-                      <span className="grid size-5 shrink-0 place-items-center rounded-full bg-surface-2 text-[11px] font-bold text-accent">
+                      <span className="grid size-5 shrink-0 place-items-center rounded-full bg-accent-soft text-[11px] font-bold text-accent">
                         {i + 1}
                       </span>
                       <span>{step}</span>
@@ -83,8 +95,9 @@ export function KeyCard({ provider, defaultOpen = false }: { provider: ProviderC
                   ))}
                 </ol>
               </div>
-              <a href={provider.keyUrl} target="_blank" rel="noreferrer" className={`${buttonSecondary} whitespace-nowrap text-center`}>
-                Open {provider.name.split(" ")[0]} ↗
+              <a href={provider.keyUrl} target="_blank" rel="noreferrer" className={buttonSecondary}>
+                Open {provider.name.split(" ")[0]}
+                <ArrowUpRight className="size-4" aria-hidden="true" />
               </a>
             </div>
           )}
@@ -113,9 +126,10 @@ export function KeyCard({ provider, defaultOpen = false }: { provider: ProviderC
                 <button
                   type="button"
                   onClick={() => setShow((s) => !s)}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-xs font-medium text-muted hover:text-text"
+                  aria-label={show ? "Hide key" : "Show key"}
+                  className="absolute right-1.5 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-text"
                 >
-                  {show ? "Hide" : "Show"}
+                  {show ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
                 </button>
               </div>
               <button type="submit" disabled={testing || (!value.trim() && !saved)} className={buttonPrimary}>
@@ -124,19 +138,26 @@ export function KeyCard({ provider, defaultOpen = false }: { provider: ProviderC
             </div>
 
             {mixUp && (
-              <p className="mt-2 text-sm text-warn">This looks like a {providerName(mixUp)} key. Is it in the right box?</p>
+              <p className="mt-2 flex items-center gap-1.5 text-sm text-warn">
+                <TriangleAlert className="size-4 shrink-0" aria-hidden="true" />
+                This looks like a {providerName(mixUp)} key. Is it in the right box?
+              </p>
             )}
           </form>
 
           {check && !testing && (
             <div role="status" className="text-sm">
               {check.ok ? (
-                <p className="text-ok">
+                <p className="flex items-center gap-1.5 text-ok">
+                  <CircleCheck className="size-4 shrink-0" aria-hidden="true" />
                   Key works
                   {check.models ? ` · ${check.models.length} models available to it` : ""}.{check.note ? ` ${check.note}` : ""}
                 </p>
               ) : (
-                <p className="text-danger">{check.message}</p>
+                <p className="flex items-center gap-1.5 text-danger">
+                  <CircleX className="size-4 shrink-0" aria-hidden="true" />
+                  {check.message}
+                </p>
               )}
               {missing.length > 0 && (
                 <p className="mt-1 text-muted">

@@ -11,7 +11,7 @@ export function BudgetAlert() {
   return (
     <div
       role="alert"
-      className={`animate-rise mb-2 flex items-start gap-3 rounded-theme border-theme bg-surface px-4 py-3 text-sm shadow-theme ${
+      className={`animate-rise mb-2 flex items-start gap-3 rounded-theme-lg border-theme bg-surface px-4 py-3 text-sm shadow-theme-sm ${
         reached ? "border-l-4 border-l-danger" : "border-l-4 border-l-warn"
       }`}
     >

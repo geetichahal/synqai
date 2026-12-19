@@ -153,7 +153,7 @@ export function UsageChart({ slots, providers }: { slots: HourSlot[]; providers:
         {tip && width > 0 && (
           <div
             role="status"
-            className="pointer-events-none absolute top-0 z-10 w-44 rounded-[calc(var(--radius)-6px)] border-theme bg-surface p-2.5 text-xs shadow-theme"
+            className="pointer-events-none absolute top-0 z-10 w-44 rounded-theme-sm border-theme bg-surface p-2.5 text-xs shadow-theme-lg"
             style={{
               left: Math.min(Math.max(0, PAD.left + (active! + 0.5) * band - 88), width - 176),
             }}

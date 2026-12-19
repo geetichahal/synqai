@@ -4,8 +4,9 @@
  * scripted, and the quota bars drain on their own (or when you click "Use up"),
  * so a visitor can watch the switch happen.
  */
+import { ArrowLeftRight, Pause, Play, RotateCcw } from "lucide-react";
 import { useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
-import { SyncMark } from "@/components/Logo";
+import { SyncNodes, type SyncState } from "@/components/SyncNodes";
 import { modelLabel } from "@/lib/client/labels";
 import { demoAsk, demoDrain, demoRefill, demoStart, type DemoState } from "@/lib/landing/landing";
 
@@ -44,6 +45,16 @@ export function HeroDemo() {
   const last = state.turns[lastIndex];
   const typing = typed.turn === lastIndex && typed.chars < last.answer.length;
   const autoplay = playing && !still;
+  const allOut = last.by === -1;
+  // The signature animation follows the demo: hopping while it hands over, a pulse while it writes.
+  const sync: SyncState = allOut ? "error" : typing ? (last.skipped.length > 0 && typed.chars < 40 ? "switching" : "processing") : "idle";
+  const status = allOut
+    ? "Every free model used up"
+    : typing
+      ? last.skipped.length > 0 && typed.chars < 40
+        ? `Handing over to ${short(state.models[last.by].name)}…`
+        : `${short(state.models[last.by].name)} is answering`
+      : `Ready · ${short(state.models[last.by].name)}`;
 
   // Type out the newest answer.
   useEffect(() => {
@@ -72,23 +83,35 @@ export function HeroDemo() {
   }
 
   return (
-    <div className="rounded-theme border-theme bg-surface shadow-theme">
-      <div className="flex items-center gap-2 border-b-[length:var(--border-width)] border-line px-4 py-2.5">
-        <SyncMark className="size-5" spinning={typing} />
-        <span className="text-sm font-semibold">SynqAI</span>
-        <span className="ml-auto rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-medium text-muted">Simulated demo</span>
+    <div className="animate-rise overflow-hidden rounded-theme-lg border-theme bg-surface shadow-theme-lg">
+      <div className="flex items-center gap-2.5 border-b-[length:var(--border-width)] border-line px-4 py-3">
+        <SyncNodes state={sync} className="size-6 shrink-0" />
+        <span key={status} className="animate-fade min-w-0 truncate text-sm font-medium">
+          {status}
+        </span>
+        <span className="ml-auto shrink-0 rounded-full border-theme px-2 py-0.5 text-[11px] font-medium text-muted">Simulated demo</span>
       </div>
 
       <ul className="grid grid-cols-3 gap-2 px-4 pt-3" aria-label="Free quota left">
         {state.models.map((m, i) => {
           const active = last.by === i;
+          const out = m.left === 0;
           return (
-            <li key={m.name} className={`rounded-[calc(var(--radius)-6px)] border-theme p-2 transition ${active ? "bg-surface-2 " : ""}`}>
-              <p className="truncate text-[11px] font-semibold" title={m.name}>
-                {m.name.replace(/ \(.*\)$/, "")}
+            <li
+              key={m.name}
+              className={`rounded-theme border p-2.5 transition-all duration-500 ease-theme ${
+                active ? "border-accent/50 bg-accent-soft shadow-theme-sm" : out ? "border-line opacity-60" : "border-line"
+              }`}
+            >
+              <p className="flex items-center gap-1.5 truncate text-[11px] font-semibold" title={m.name}>
+                <span
+                  className={`size-1.5 shrink-0 rounded-full transition-colors duration-500 ${active ? "bg-accent" : out ? "bg-warn" : "bg-line-strong"}`}
+                  aria-hidden="true"
+                />
+                <span className="truncate">{short(m.name)}</span>
               </p>
               <div
-                className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-2"
+                className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-3"
                 role="meter"
                 aria-label={`${m.name} free quota left`}
                 aria-valuemin={0}
@@ -96,24 +119,24 @@ export function HeroDemo() {
                 aria-valuenow={Math.round(m.left * 100)}
               >
                 <div
-                  className="h-full rounded-full transition-[width] duration-700 ease-theme"
-                  style={{ width: `${m.left * 100}%`, background: m.left > 0.34 ? "var(--accent)" : m.left > 0 ? "var(--warn)" : "transparent" }}
+                  className="bar-ease h-full rounded-full"
+                  style={{ width: `${m.left * 100}%`, background: m.left > 0.34 ? "var(--accent-2)" : m.left > 0 ? "var(--warn)" : "transparent" }}
                 />
               </div>
               <button
                 type="button"
                 onClick={() => dispatch({ type: "drain", index: i })}
                 disabled={m.left === 0}
-                className="mt-1.5 text-[10px] font-medium text-muted underline-offset-2 enabled:hover:text-text enabled:hover:underline disabled:opacity-60"
+                className="mt-1.5 text-[10px] font-medium text-muted underline-offset-2 enabled:hover:text-text enabled:hover:underline disabled:text-warn"
               >
-                {m.left === 0 ? "Used up" : "Use it up"}
+                {out ? "Used up" : active ? "Answering · use it up" : "Use it up"}
               </button>
             </li>
           );
         })}
       </ul>
 
-      <div ref={chatRef} className="mt-3 h-72 space-y-3 overflow-y-auto px-4 pb-3 text-sm sm:h-80" aria-live="polite">
+      <div ref={chatRef} className="mt-3 h-72 space-y-4 overflow-y-auto px-4 pb-4 text-sm sm:h-80" aria-live="polite">
         {state.turns.slice(-3).map((t, k, shown) => {
           const index = state.turns.length - shown.length + k;
           const isLast = index === lastIndex;
@@ -121,24 +144,31 @@ export function HeroDemo() {
           return (
             <div key={index} className="animate-rise space-y-2">
               <p
-                className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md border-theme px-3 py-2 text-text"
+                className="ml-auto w-fit max-w-[85%] rounded-theme-lg rounded-br-sm border border-accent/10 px-3 py-2 text-text"
                 style={{ background: "var(--user-bubble)" }}
               >
                 {t.question}
               </p>
               {t.skipped.map((s) => (
-                <p key={s} className="text-xs text-warn">
-                  ↪ {state.models[s].name} is out of free quota.{t.by >= 0 && ` Switched to ${state.models[t.by].name}.`}
+                <p key={s} className="animate-fade flex items-center gap-1.5 text-xs text-muted">
+                  <ArrowLeftRight className="size-3.5 shrink-0 text-accent" aria-hidden="true" />
+                  <span>
+                    <span className="font-medium text-text">{short(state.models[s].name)}</span> is out of free quota.
+                    {t.by >= 0 && ` Switched to ${short(state.models[t.by].name)}.`}
+                  </span>
                 </p>
               ))}
               {t.by === -1 ? (
-                <p className="rounded-2xl bg-surface-2 px-3 py-2 text-muted">
+                <p className="rounded-theme-lg border border-warn/30 bg-warn/10 px-3 py-2 text-text">
                   Every free model is used up for now. SynqAI shows when the first one is back, or asks before using a paid model.
                 </p>
               ) : (
                 <div>
-                  <p className={`rounded-2xl rounded-bl-md bg-surface-2 px-3 py-2 ${isLast && typing ? "caret" : ""}`}>{text}</p>
-                  <p className="mt-1 text-[11px] text-muted">Answered by {state.models[t.by].name}</p>
+                  <p className="mb-1 inline-flex items-center gap-1.5 rounded-full border-theme px-2 py-0.5 text-[11px] font-medium">
+                    <span className="size-1.5 rounded-full bg-ok" aria-hidden="true" />
+                    {state.models[t.by].name}
+                  </p>
+                  <p className={`leading-relaxed ${isLast && typing ? "caret" : ""}`}>{text}</p>
                 </div>
               )}
             </div>
@@ -151,15 +181,16 @@ export function HeroDemo() {
           type="button"
           onClick={() => ask(last.by === -1)}
           disabled={typing}
-          className="rounded-lg bg-accent px-3.5 py-1.5 text-xs font-semibold text-on-accent transition enabled:hover:brightness-110 disabled:opacity-50"
+          className="h-8 rounded-lg bg-accent px-3.5 text-xs font-semibold text-on-accent transition enabled:hover:bg-accent-hover disabled:opacity-50"
         >
           {last.by === -1 ? "Start a new day" : "Ask the next question"}
         </button>
         <button
           type="button"
           onClick={() => dispatch({ type: "refill" })}
-          className="rounded-full px-3 py-1.5 text-xs font-medium text-muted transition hover:bg-surface-2 hover:text-text"
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-medium text-muted transition hover:bg-surface-2 hover:text-text"
         >
+          <RotateCcw className="size-3.5" aria-hidden="true" />
           Refill quotas
         </button>
         {!still && (
@@ -167,12 +198,18 @@ export function HeroDemo() {
             type="button"
             onClick={() => setPlaying((p) => !p)}
             aria-pressed={!playing}
-            className="ml-auto rounded-full px-3 py-1.5 text-xs font-medium text-muted transition hover:bg-surface-2 hover:text-text"
+            className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-medium text-muted transition hover:bg-surface-2 hover:text-text"
           >
+            {playing ? <Pause className="size-3.5" aria-hidden="true" /> : <Play className="size-3.5" aria-hidden="true" />}
             {playing ? "Pause" : "Play"}
           </button>
         )}
       </div>
     </div>
   );
+}
+
+/** "Llama 3.3 70B (Groq)" → "Llama 3.3 70B". */
+function short(name: string): string {
+  return name.replace(/ \(.*\)$/, "");
 }

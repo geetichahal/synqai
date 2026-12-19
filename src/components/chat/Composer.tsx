@@ -1,4 +1,5 @@
 "use client";
+import { ArrowUp, Mic, Paperclip, Sparkles, Square } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { modelLabel } from "@/lib/client/labels";
 import { useImprove } from "@/lib/client/use-improve";
@@ -9,6 +10,8 @@ import { clarityHint, clarityIssues, STYLES, type ImproveStyle } from "@/lib/pro
 import { FileChip } from "./FileChip";
 
 const HINT_DELAY_MS = 900;
+/** The toolbar's icon buttons: attach, voice, improve. */
+const TOOL = "grid size-9 shrink-0 place-items-center rounded-lg text-muted transition enabled:hover:bg-surface-2 enabled:hover:text-text disabled:opacity-40";
 
 type Attachment =
   | { id: string; name: string; status: "reading" }
@@ -60,8 +63,7 @@ export function Composer({
   const ready = attachments.flatMap((a) => (a.status === "ready" ? [a.file] : []));
   const reading = attachments.some((a) => a.status === "reading");
   // A short question about an attached file ("summarise this") is clear enough.
-  const hint =
-    state.status === "idle" && hintFor === text && !voice.listening ? clarityHint(clarityIssues(text, hasHistory || ready.length > 0)) : null;
+  const hint = state.status === "idle" && hintFor === text && !voice.listening ? clarityHint(clarityIssues(text, hasHistory || ready.length > 0)) : null;
   const canSend = !improving && !reading && (text.trim().length > 0 || ready.length > 0);
 
   const addFiles = (list: FileList | File[]) => {
@@ -110,7 +112,6 @@ export function Composer({
     };
   }, [menuOpen]);
 
-
   const submit = (question = text) => {
     if (busy || !canSend) return;
     if (voice.listening) voice.stop();
@@ -141,10 +142,8 @@ export function Composer({
       {state.status !== "idle" && (
         <div className="animate-rise mb-2 rounded-theme border-theme bg-surface p-3 shadow-theme" role="status" aria-live="polite">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
-            <Sparkle className="size-3.5 text-accent" />
-            <span className="font-semibold text-text">
-              {improving ? "Improving…" : state.status === "error" ? "Couldn't improve it" : "Improved prompt"}
-            </span>
+            <Sparkles className="size-3.5 text-accent" aria-hidden="true" />
+            <span className="font-semibold text-text">{improving ? "Improving…" : state.status === "error" ? "Couldn't improve it" : "Improved prompt"}</span>
             <span>· {STYLES.find((s) => s.id === state.style)?.label}</span>
             {state.status === "done" && <span>· by {modelLabel(state.provider, state.model)}</span>}
             <button type="button" onClick={reset} className="ml-auto rounded-full px-2 py-0.5 hover:bg-surface-2 hover:text-text">
@@ -219,7 +218,7 @@ export function Composer({
           setDragging(false);
           addFiles(e.dataTransfer.files);
         }}
-        className={`relative rounded-theme border-theme bg-surface p-2 shadow-theme transition focus-within:shadow-glow ${dragging ? "border-accent shadow-glow" : ""}`}
+        className={`relative rounded-theme-lg border-theme bg-surface p-2 shadow-theme transition focus-within:border-accent/50 focus-within:shadow-glow ${dragging ? "border-accent shadow-glow" : ""}`}
       >
         {dragging && (
           <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center rounded-theme bg-surface/90 text-sm font-semibold text-accent">
@@ -241,7 +240,6 @@ export function Composer({
             ))}
           </ul>
         )}
-        <div className="flex items-end gap-1 sm:gap-1.5">
         <input
           ref={fileInput}
           type="file"
@@ -253,29 +251,10 @@ export function Composer({
             e.target.value = "";
           }}
         />
-        <button
-          type="button"
-          onClick={() => fileInput.current?.click()}
-          disabled={busy || attachments.filter((a) => a.status !== "error").length >= MAX_FILES}
-          aria-label="Attach files"
-          title="Attach PDF, Word, text or CSV (up to 3)"
-          className="grid size-10 shrink-0 place-items-center self-end rounded-[calc(var(--radius)-4px)] text-muted transition enabled:hover:bg-surface-2 enabled:hover:text-text disabled:opacity-40 sm:size-11"
-        >
-          <svg viewBox="0 0 20 20" className="size-5" aria-hidden="true">
-            <path
-              d="M15.5 9.5l-5.8 5.8a3.5 3.5 0 01-5-5l6.4-6.4a2.3 2.3 0 013.3 3.3l-6.3 6.3a1.2 1.2 0 01-1.7-1.7l5.6-5.6"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.7"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </button>
         <label htmlFor="composer" className="sr-only">
           Message
         </label>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0">
           <textarea
             id="composer"
             ref={ref}
@@ -299,7 +278,7 @@ export function Composer({
                 submit();
               }
             }}
-            className="block max-h-[220px] min-h-[44px] w-full resize-none bg-transparent px-3 py-2.5 text-[15px] outline-none placeholder:text-muted"
+            className="block max-h-[220px] min-h-[48px] w-full resize-none bg-transparent px-2.5 py-2 text-[15px] leading-relaxed outline-none placeholder:text-muted"
           />
           {voice.error && (
             <p role="alert" className="px-3 pb-1 text-[11px] text-danger">
@@ -316,98 +295,90 @@ export function Composer({
           )}
         </div>
 
-        {voice.supported && (
+        <div className="mt-1 flex items-center gap-0.5">
           <button
             type="button"
-            onClick={toggleMic}
-            disabled={busy || improving}
-            aria-pressed={voice.listening}
-            aria-label={voice.listening ? "Stop voice typing" : "Voice typing"}
-            title={voice.listening ? "Stop" : "Voice typing (your browser's speech service turns speech into text)"}
-            className={`grid size-10 shrink-0 place-items-center rounded-[calc(var(--radius)-4px)] transition disabled:opacity-40 sm:size-11 ${
-              voice.listening ? "animate-pulse bg-danger text-on-accent" : "text-muted enabled:hover:bg-surface-2 enabled:hover:text-text"
-            }`}
+            onClick={() => fileInput.current?.click()}
+            disabled={busy || attachments.filter((a) => a.status !== "error").length >= MAX_FILES}
+            aria-label="Attach files"
+            title="Attach PDF, Word, text or CSV (up to 3)"
+            className={TOOL}
           >
-            <svg viewBox="0 0 20 20" className="size-5" aria-hidden="true">
-              <path
-                d="M10 2.5a2.5 2.5 0 00-2.5 2.5v5a2.5 2.5 0 005 0V5A2.5 2.5 0 0010 2.5zM5 9.5a5 5 0 0010 0M10 14.5v3"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.7"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
+            <Paperclip className="size-[18px]" aria-hidden="true" />
           </button>
-        )}
-
-        <div ref={menuRef} className="relative shrink-0">
-          <button
-            type="button"
-            onClick={() => setMenuOpen((o) => !o)}
-            disabled={!text.trim() || busy || improving}
-            aria-haspopup="menu"
-            aria-expanded={menuOpen}
-            aria-label="Improve prompt"
-            title="Improve prompt"
-            className="grid size-11 place-items-center rounded-[calc(var(--radius)-4px)] text-muted transition enabled:hover:bg-surface-2 enabled:hover:text-accent disabled:opacity-40"
-          >
-            <Sparkle className="size-5" />
-          </button>
-          {menuOpen && (
-            <div role="menu" className="absolute bottom-full right-0 z-30 mb-2 w-60 rounded-theme border-theme bg-surface p-1.5 shadow-theme">
-              <p className="px-2.5 pb-1 pt-1.5 text-[11px] font-semibold text-muted">Improve my prompt</p>
-              {STYLES.map((s) => (
-                <button
-                  key={s.id}
-                  role="menuitem"
-                  type="button"
-                  onClick={() => run(s.id)}
-                  className="block w-full rounded-[calc(var(--radius)-6px)] px-2.5 py-2 text-left transition hover:bg-surface-2"
-                >
-                  <span className="block text-sm font-medium">{s.label}</span>
-                  <span className="block text-[11px] text-muted">{s.hint}</span>
-                </button>
-              ))}
-              <p className="px-2.5 pb-1 pt-1.5 text-[10px] text-muted">Uses one free request. Nothing is sent until you choose.</p>
-            </div>
+          {voice.supported && (
+            <button
+              type="button"
+              onClick={toggleMic}
+              disabled={busy || improving}
+              aria-pressed={voice.listening}
+              aria-label={voice.listening ? "Stop voice typing" : "Voice typing"}
+              title={voice.listening ? "Stop" : "Voice typing (your browser's speech service turns speech into text)"}
+              className={voice.listening ? `${TOOL} animate-pulse !bg-danger !text-white` : TOOL}
+            >
+              <Mic className="size-[18px]" aria-hidden="true" />
+            </button>
           )}
-        </div>
 
-        {busy ? (
-          <button
-            type="button"
-            onClick={onStop}
-            aria-label="Stop"
-            className="grid size-11 shrink-0 place-items-center rounded-[calc(var(--radius)-4px)] border-theme bg-surface-2 transition"
-          >
-            <span className="size-3.5 rounded-sm bg-text" />
-          </button>
-        ) : (
-          <button
-            type="submit"
-            aria-label="Send"
-            disabled={!canSend}
-            className="grid size-11 shrink-0 place-items-center rounded-[calc(var(--radius)-4px)] border-theme bg-accent text-on-accent transition enabled:hover:opacity-90 disabled:opacity-40 disabled:shadow-none"
-          >
-            <svg viewBox="0 0 20 20" className="size-5" aria-hidden="true">
-              <path d="M10 16V4M4.5 9.5L10 4l5.5 5.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </button>
-        )}
+          <div ref={menuRef} className="relative shrink-0">
+            <button
+              type="button"
+              onClick={() => setMenuOpen((o) => !o)}
+              disabled={!text.trim() || busy || improving}
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              aria-label="Improve prompt"
+              title="Improve prompt"
+              className={`${TOOL} enabled:hover:!text-accent`}
+            >
+              <Sparkles className="size-[18px]" aria-hidden="true" />
+            </button>
+            {menuOpen && (
+              <div
+                role="menu"
+                className="animate-rise absolute bottom-full left-0 z-30 mb-2 w-64 rounded-theme-lg border-theme bg-surface p-1.5 shadow-theme-lg"
+              >
+                <p className="px-2.5 pb-1 pt-1.5 text-[11px] font-semibold text-muted">Improve my prompt</p>
+                {STYLES.map((s) => (
+                  <button
+                    key={s.id}
+                    role="menuitem"
+                    type="button"
+                    onClick={() => run(s.id)}
+                    className="block w-full rounded-[calc(var(--radius)-6px)] px-2.5 py-2 text-left transition hover:bg-surface-2"
+                  >
+                    <span className="block text-sm font-medium">{s.label}</span>
+                    <span className="block text-[11px] text-muted">{s.hint}</span>
+                  </button>
+                ))}
+                <p className="px-2.5 pb-1 pt-1.5 text-[10px] text-muted">Uses one free request. Nothing is sent until you choose.</p>
+              </div>
+            )}
+          </div>
+
+          <span className="flex-1" />
+          <span className="mr-1.5 hidden text-[11px] text-muted lg:inline">Enter to send · Shift+Enter for a new line</span>
+          {busy ? (
+            <button
+              type="button"
+              onClick={onStop}
+              aria-label="Stop"
+              className="grid size-9 shrink-0 place-items-center rounded-lg border-theme bg-surface-2 text-text transition hover:border-line-strong"
+            >
+              <Square className="size-3.5" fill="currentColor" aria-hidden="true" />
+            </button>
+          ) : (
+            <button
+              type="submit"
+              aria-label="Send"
+              disabled={!canSend}
+              className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-on-accent shadow-theme-sm transition enabled:hover:bg-accent-hover disabled:bg-surface-3 disabled:text-muted disabled:shadow-none"
+            >
+              <ArrowUp className="size-[18px]" strokeWidth={2.4} aria-hidden="true" />
+            </button>
+          )}
         </div>
       </form>
     </div>
-  );
-}
-
-function Sparkle({ className }: { className: string }) {
-  return (
-    <svg viewBox="0 0 20 20" className={className} aria-hidden="true">
-      <path
-        d="M10 2.5l1.6 4.4 4.4 1.6-4.4 1.6L10 14.5l-1.6-4.4L4 8.5l4.4-1.6L10 2.5zM15.5 13l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7.7-1.8z"
-        fill="currentColor"
-      />
-    </svg>
   );
 }

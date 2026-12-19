@@ -28,7 +28,7 @@ export function PaidConfirm({ pending }: { pending: PendingPaid }) {
         aria-modal="true"
         aria-labelledby="paid-title"
         aria-describedby="paid-desc"
-        className="animate-rise w-full max-w-sm rounded-theme border-theme bg-surface p-6 shadow-theme"
+        className="animate-rise w-full max-w-sm rounded-theme-lg border-theme bg-surface p-6 shadow-theme-lg"
       >
         <p className="text-xs font-semibold uppercase tracking-wider text-warn">No free model available right now</p>
         <h2 id="paid-title" className="mt-2 font-display text-xl font-semibold">

@@ -3,6 +3,7 @@
  * Saved chats in the sidebar (and the phone menu): a new-chat button, search,
  * chats grouped by when they were last used, and rename / pin / delete.
  */
+import { Ellipsis, Pencil, Pin, PinOff, Plus, Search, Trash2 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { chatIndexStore, deleteChat, groupChats, newChat, openChat, renameChat, searchChats, togglePin, useChatBusy, type ChatInfo } from "@/lib/client/chats";
@@ -16,7 +17,20 @@ export function ChatList({ onNavigate }: { onNavigate?: () => void }) {
   const path = usePathname();
   const router = useRouter();
   const [query, setQuery] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
   const onChat = path === "/chat";
+
+  // Ctrl/⌘ K jumps to chat search (the visible list: sidebar or phone menu).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k" && searchRef.current?.offsetParent) {
+        e.preventDefault();
+        searchRef.current.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const go = (action: () => void) => {
     action();
@@ -34,27 +48,27 @@ export function ChatList({ onNavigate }: { onNavigate?: () => void }) {
         disabled={busy}
         title={busy ? BUSY_HINT : undefined}
         onClick={() => go(newChat)}
-        className="mt-4 inline-flex h-9 items-center gap-2 rounded-lg border-theme bg-surface px-2.5 text-sm font-medium transition hover:bg-surface-2 disabled:opacity-50"
+        className="mt-5 inline-flex h-9 items-center gap-2 rounded-lg border-theme bg-surface px-2.5 text-sm font-medium shadow-theme-sm transition hover:border-line-strong hover:bg-surface-2 disabled:opacity-50"
       >
-        <svg viewBox="0 0 20 20" className="size-4 text-accent" aria-hidden="true">
-          <path d="M10 4v12M4 10h12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-        </svg>
+        <Plus className="size-4 text-accent" aria-hidden="true" />
         New chat
       </button>
 
       {index.list.length > 0 && (
         <label className="relative mt-3 block">
           <span className="sr-only">Search chats</span>
-          <svg viewBox="0 0 20 20" className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted" aria-hidden="true">
-            <path d="M9 15a6 6 0 100-12 6 6 0 000 12zM17 17l-3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-          </svg>
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted" aria-hidden="true" />
           <input
+            ref={searchRef}
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search chats"
-            className="h-8 w-full rounded-lg border-theme bg-bg pl-8 pr-2 text-[13px] outline-none transition placeholder:text-muted focus:border-accent/50"
+            className="peer h-8 w-full rounded-lg border-theme bg-bg pl-8 pr-10 text-[13px] outline-none transition placeholder:text-muted hover:border-line-strong focus:border-accent/60"
           />
+          <kbd className="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 rounded border-theme px-1 font-mono text-[10px] text-muted md:block peer-focus:hidden" aria-hidden="true">
+            {typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl K"}
+          </kbd>
         </label>
       )}
 
@@ -66,7 +80,7 @@ export function ChatList({ onNavigate }: { onNavigate?: () => void }) {
         ) : (
           groups.map((g) => (
             <section key={g.label} className="mt-3 first:mt-1">
-              <h3 className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted">{g.label}</h3>
+              <h3 className="px-2.5 pb-1 font-sans text-[11px] font-semibold uppercase tracking-wider text-muted">{g.label}</h3>
               <ul className="flex flex-col gap-px">
                 {g.chats.map((c) => (
                   <ChatRow key={c.id} chat={c} active={onChat && index.current === c.id} busy={busy} onOpen={() => go(() => openChat(c.id))} />
@@ -135,7 +149,7 @@ function ChatRow({ chat, active, busy, onOpen }: { chat: ChatInfo; active: boole
                 setRenaming(false);
               }
             }}
-            className="h-8 w-full rounded-lg border-theme bg-bg px-2.5 text-[13px] outline-none focus:border-accent/60"
+            className="h-8 w-full rounded-lg border border-accent/60 bg-bg px-2.5 text-[13px] outline-none shadow-glow"
           />
         </form>
       </li>
@@ -151,15 +165,13 @@ function ChatRow({ chat, active, busy, onOpen }: { chat: ChatInfo; active: boole
           disabled={busy && !active}
           title={busy && !active ? BUSY_HINT : chat.title}
           aria-current={active ? "page" : undefined}
-          className={`flex h-8 w-full items-center gap-1.5 rounded-lg pl-2.5 pr-8 text-left text-[13px] transition disabled:opacity-50 ${
-            active ? "bg-surface-2 font-medium text-text" : "text-muted enabled:hover:bg-surface-2/70 enabled:hover:text-text"
+          className={`relative flex h-8 w-full items-center gap-1.5 rounded-lg pl-2.5 pr-8 text-left text-[13px] transition disabled:opacity-50 ${
+            active
+              ? "bg-surface-2 font-medium text-text before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-brand"
+              : "text-muted enabled:hover:bg-surface-2/70 enabled:hover:text-text"
           }`}
         >
-          {chat.pinned && (
-            <svg viewBox="0 0 20 20" className="size-3 shrink-0 text-accent" aria-label="Pinned">
-              <path d="M7 3h6l-1 5 3 3H5l3-3zM10 11v6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" />
-            </svg>
-          )}
+          {chat.pinned && <Pin className="size-3 shrink-0 text-accent" aria-label="Pinned" />}
           <span className="truncate">{chat.title}</span>
         </button>
         <button
@@ -172,14 +184,12 @@ function ChatRow({ chat, active, busy, onOpen }: { chat: ChatInfo; active: boole
             menu || active ? "opacity-100" : "opacity-100 md:opacity-0 md:group-hover:opacity-100"
           }`}
         >
-          <svg viewBox="0 0 20 20" className="size-4" aria-hidden="true">
-            <path d="M5 10h.01M10 10h.01M15 10h.01" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
-          </svg>
+          <Ellipsis className="size-4" aria-hidden="true" />
         </button>
       </div>
 
       {menu && (
-        <div role="menu" className="mx-1 mb-1 mt-0.5 rounded-lg border-theme bg-bg p-1 text-[13px]">
+        <div role="menu" className="animate-fade mx-1 mb-1 mt-0.5 rounded-lg border-theme bg-surface p-1 text-[13px] shadow-theme">
           {confirmDelete ? (
             <div className="p-2">
               <p className="text-xs leading-relaxed">Delete &ldquo;{chat.title}&rdquo;? This can&apos;t be undone.</p>
@@ -204,6 +214,7 @@ function ChatRow({ chat, active, busy, onOpen }: { chat: ChatInfo; active: boole
           ) : (
             <>
               <MenuItem
+                icon={<Pencil className="size-3.5" aria-hidden="true" />}
                 onClick={() => {
                   setMenu(false);
                   setDraft(chat.title);
@@ -213,6 +224,7 @@ function ChatRow({ chat, active, busy, onOpen }: { chat: ChatInfo; active: boole
                 Rename
               </MenuItem>
               <MenuItem
+                icon={chat.pinned ? <PinOff className="size-3.5" aria-hidden="true" /> : <Pin className="size-3.5" aria-hidden="true" />}
                 onClick={() => {
                   togglePin(chat.id);
                   setMenu(false);
@@ -220,7 +232,7 @@ function ChatRow({ chat, active, busy, onOpen }: { chat: ChatInfo; active: boole
               >
                 {chat.pinned ? "Unpin" : "Pin to top"}
               </MenuItem>
-              <MenuItem danger onClick={() => setConfirmDelete(true)}>
+              <MenuItem danger icon={<Trash2 className="size-3.5" aria-hidden="true" />} onClick={() => setConfirmDelete(true)}>
                 Delete
               </MenuItem>
             </>
@@ -231,14 +243,15 @@ function ChatRow({ chat, active, busy, onOpen }: { chat: ChatInfo; active: boole
   );
 }
 
-function MenuItem({ children, onClick, danger }: { children: React.ReactNode; onClick: () => void; danger?: boolean }) {
+function MenuItem({ children, onClick, danger, icon }: { children: React.ReactNode; onClick: () => void; danger?: boolean; icon: React.ReactNode }) {
   return (
     <button
       type="button"
       role="menuitem"
       onClick={onClick}
-      className={`block w-full rounded-md px-2.5 py-1.5 text-left transition hover:bg-surface-2 ${danger ? "text-danger" : ""}`}
+      className={`flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left transition hover:bg-surface-2 ${danger ? "text-danger" : ""}`}
     >
+      <span className={danger ? "" : "text-muted"}>{icon}</span>
       {children}
     </button>
   );

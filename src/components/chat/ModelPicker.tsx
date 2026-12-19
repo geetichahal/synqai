@@ -1,4 +1,5 @@
 "use client";
+import { Check, ChevronDown } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SyncMark } from "@/components/Logo";
 import { formatWait, modelLabel } from "@/lib/client/labels";
@@ -69,20 +70,18 @@ export function ModelPicker({ disabled }: { disabled?: boolean }) {
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="flex items-center gap-2 rounded-full border-theme bg-surface px-3 py-1.5 text-sm font-medium shadow-theme transition hover:border-accent/40 disabled:opacity-60"
+        className="flex h-9 shrink-0 items-center gap-2 rounded-lg border-theme bg-surface pl-2.5 pr-2 text-sm font-medium shadow-theme-sm transition hover:border-line-strong disabled:opacity-60"
       >
         {mode.type === "auto" ? <SyncMark className="size-4" /> : <span className="size-2 rounded-full bg-accent" />}
         <span className="max-w-[7rem] truncate sm:max-w-[11rem]">{current}</span>
-        <svg viewBox="0 0 20 20" className={`size-4 text-muted transition ${open ? "rotate-180" : ""}`} aria-hidden="true">
-          <path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-        </svg>
+        <ChevronDown className={`size-4 text-muted transition ${open ? "rotate-180" : ""}`} aria-hidden="true" />
       </button>
 
       {open && (
         <div
           role="listbox"
           aria-label="Model"
-          className="animate-rise absolute left-1/2 z-30 mt-2 max-h-[70vh] w-[min(22rem,92vw)] -translate-x-1/2 overflow-y-auto rounded-theme border-theme bg-surface p-2 shadow-theme"
+          className="animate-rise absolute left-0 z-30 mt-2 max-h-[70vh] w-[min(22rem,92vw)] overflow-y-auto rounded-theme-lg border-theme bg-surface p-2 shadow-theme-lg"
         >
           <Option
             selected={mode.type === "auto"}
@@ -93,7 +92,7 @@ export function ModelPicker({ disabled }: { disabled?: boolean }) {
           />
           {(["free", "paid"] as const).map((lane) => (
             <div key={lane} className="mt-2">
-              <p className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-muted">
+              <p className="flex items-center gap-1.5 px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-muted">
                 {lane === "free" ? "Free models" : "Paid (your own credits)"}
               </p>
               {catalog.filter((p) => p.lane === lane).flatMap((p) =>
@@ -150,9 +149,7 @@ function Option(props: {
         <span className="block truncate text-xs text-muted">{props.subtitle}</span>
       </span>
       {props.selected && (
-        <svg viewBox="0 0 20 20" className="size-4 text-accent" aria-hidden="true">
-          <path d="M4 10.5l4 4 8-9" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <Check className="size-4 shrink-0 text-accent" aria-hidden="true" />
       )}
     </button>
   );
