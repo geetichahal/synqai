@@ -9,7 +9,7 @@ import { useEffect, useState } from "react";
 import { Logo } from "@/components/Logo";
 import { ThemeSwitcher } from "@/components/ThemeSwitcher";
 import { buttonPrimary, buttonSecondary, inputClass, Notice, Spinner } from "@/components/ui";
-import { authClient, reload, safeNext, useAccount } from "@/lib/client/account";
+import { authClient, lastEmail, reload, safeNext, signOut, useAccount } from "@/lib/client/account";
 
 const MIN_PASSWORD = 8;
 
@@ -135,13 +135,59 @@ function message(error: { status?: number; message?: string } | null | undefined
   return error.message || fallback;
 }
 
-/** Already signed in on a sign-in page: go straight to the app. */
-function useSignedInRedirect(next: string) {
-  const { status } = useAccount();
+/**
+ * Already signed in on a log-in or sign-up page: instead of going straight in,
+ * show who is signed in, with "Continue as …" and a way to switch accounts.
+ * Returns the page to show, or null to show the form. `skip` while the form
+ * itself is signing in, so the chooser doesn't flash before the app opens.
+ */
+function useSignedInChooser(next: string, other: string, opts: { skip?: boolean; onSignedOut?: () => void } = {}): React.ReactNode {
+  const { status, user } = useAccount();
   const router = useRouter();
-  useEffect(() => {
-    if (status === "ready") router.replace(next);
-  }, [status, next, router]);
+  const [leaving, setLeaving] = useState(false);
+  if (opts.skip) return null;
+  if (status === "loading" && !leaving) {
+    return (
+      <AuthShell>
+        <div className="flex justify-center py-10" role="status" aria-label="Checking your account">
+          <Spinner />
+        </div>
+      </AuthShell>
+    );
+  }
+  if (status !== "ready" || !user) return null;
+  const switchAccount = async () => {
+    setLeaving(true);
+    await signOut();
+    opts.onSignedOut?.();
+    setLeaving(false);
+  };
+  return (
+    <AuthShell>
+      <Heading title="Welcome back" sub="You're already logged in on this device." />
+      <button
+        type="button"
+        onClick={() => router.replace(next)}
+        className="flex w-full items-center gap-3 rounded-xl border-theme bg-surface p-3.5 text-left shadow-theme transition hover:border-accent/40"
+      >
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent-soft font-semibold text-accent" aria-hidden="true">
+          {(user.name.trim()[0] ?? user.email[0] ?? "?").toUpperCase()}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold">Continue as {user.name}</span>
+          <span className="block truncate text-xs text-muted">{user.email}</span>
+        </span>
+        <svg viewBox="0 0 20 20" className="size-4 shrink-0 text-muted" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M8 5l5 5-5 5" />
+        </svg>
+      </button>
+      <button type="button" disabled={leaving} onClick={switchAccount} className={`${buttonSecondary} mt-3 w-full`}>
+        {leaving && <Spinner />}
+        {other}
+      </button>
+      <p className="mt-3 text-center text-xs text-muted">This logs {user.name} out on this device first.</p>
+    </AuthShell>
+  );
 }
 
 function useNext() {
@@ -199,13 +245,13 @@ function CheckInbox({ email, next, intro }: { email: string; next: string; intro
 
 export function SignupView() {
   const next = useNext();
-  useSignedInRedirect(next);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [sentTo, setSentTo] = useState<string | null>(null);
+  const chooser = useSignedInChooser(next, "Create another account");
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -225,6 +271,7 @@ export function SignupView() {
     setSentTo(email.trim());
   };
 
+  if (chooser) return chooser;
   return (
     <AuthShell>
       {sentTo ? (
@@ -255,15 +302,17 @@ export function SignupView() {
 
 export function LoginView() {
   const next = useNext();
-  useSignedInRedirect(next);
   const router = useRouter();
   const params = useSearchParams();
-  const [email, setEmail] = useState("");
+  // The last account used on this device, filled in to save typing. The form only
+  // shows once the account check has run in the browser, so this never differs from the server's HTML.
+  const [email, setEmail] = useState(lastEmail);
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [unverified, setUnverified] = useState<string | null>(null);
+  const chooser = useSignedInChooser(next, "Use another account", { skip: busy, onSignedOut: () => setEmail("") });
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -280,6 +329,7 @@ export function LoginView() {
     router.replace(next);
   };
 
+  if (chooser) return chooser;
   if (unverified) {
     return (
       <AuthShell>

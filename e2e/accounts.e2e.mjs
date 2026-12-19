@@ -93,11 +93,32 @@ export default async function accounts({ browser, check, errors }) {
   check("after logging out, app pages need a log-in", !(await t.text()).includes("gsk_"));
   const res = await page.evaluate(() => fetch("/api/data").then((r) => r.json()));
   check("after logging out, the data API returns nothing", res.user === null && !("data" in res));
+  check("the log-in form fills in the last email used here", (await page.$eval("#email", (e) => e.value)) === asha);
 
   // 9. Log in again: back to the page you were going to.
   await logIn(page, { email: asha, password: PASSWORD });
   await t.waitPath("/settings");
   check("logging in returns to the page you wanted", true);
+
+  // 9b. Already logged in: the log-in and sign-up pages ask before going in.
+  await page.goto(`${BASE}/login`, { waitUntil: "networkidle0" });
+  await t.waitText("Continue as");
+  const chooser = await t.text();
+  check("signed in, the log-in page shows who is logged in instead of going straight in", new URL(page.url()).pathname === "/login" && chooser.includes(asha));
+  await page.evaluate(() => [...document.querySelectorAll("button")].find((b) => b.innerText.includes("Continue as")).click());
+  await t.waitPath("/chat");
+  check("…and 'Continue as' opens the app", true);
+  await page.goto(`${BASE}/signup`, { waitUntil: "networkidle0" });
+  await t.waitText("Continue as");
+  check("the sign-up page asks the same way", (await t.text()).includes("Create another account"));
+  await page.goto(`${BASE}/login`, { waitUntil: "networkidle0" });
+  await t.waitText("Continue as");
+  await t.clickText("Use another account");
+  await page.waitForSelector("#email");
+  const out = await page.evaluate(() => fetch("/api/data").then((r) => r.json()));
+  check("'Use another account' logs out and shows an empty form", out.user === null && (await page.$eval("#email", (e) => e.value)) === "");
+  await logIn(page, { email: asha, password: PASSWORD });
+  await t.waitPath("/chat");
 
   // 10. Phone layout.
   await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 });

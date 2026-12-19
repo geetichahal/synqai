@@ -172,6 +172,7 @@ async function load(): Promise<void> {
   accountStorage.connect(queue);
   migrateSingleChat(memoryStore);
   setState({ status: "ready", user: body.user });
+  rememberEmail(body.user.email);
   if (pending.size) void flush();
 }
 
@@ -223,6 +224,29 @@ export async function signOut(): Promise<void> {
   setState({ status: "signed-out", user: undefined });
 }
 
+// ---------- The last account used on this device ----------
+
+const LAST_EMAIL_KEY = "synqai:last-email";
+
+/** The email last used to log in here, to fill in the log-in form. */
+export function lastEmail(): string {
+  try {
+    return localStorage.getItem(LAST_EMAIL_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+/** Remembers (or with null, forgets) the email last used to log in here. */
+export function rememberEmail(email: string | null): void {
+  try {
+    if (email) localStorage.setItem(LAST_EMAIL_KEY, email);
+    else localStorage.removeItem(LAST_EMAIL_KEY);
+  } catch {
+    // Storage blocked (private mode): the form just starts empty.
+  }
+}
+
 /** Erases every kind of data in the account (the account itself stays). */
 export async function eraseData(): Promise<boolean> {
   await flush();
@@ -239,6 +263,7 @@ export async function deleteAccount(password: string): Promise<string | null> {
   await flush();
   const { error } = await authClient.deleteUser({ password });
   if (error) return error.status === 400 || error.status === 401 ? "That password isn't right." : (error.message ?? "Couldn't delete the account.");
+  rememberEmail(null);
   accountStorage.memory.clear();
   accountStorage.connect(null);
   channel?.postMessage({ type: "signed-out" });

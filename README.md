@@ -36,7 +36,7 @@ SynqAI is a chat app for anyone who uses AI and doesn't want to pay for it. You 
 **The app**
 
 - **Guided setup**: steps for each provider, a *Test key* button, and a warning when a key looks like it belongs to a different provider
-- **Accounts**: email sign-up with confirmation, log-in, "keep me logged in", forgotten-password emails, log-out, change password, delete account
+- **Accounts**: email sign-up with confirmation, log-in, "keep me logged in", a "Continue as …" screen when you're already logged in (or switch to another account), the last email filled in, forgotten-password emails, log-out, change password, delete account
 - **Your own private workspace**: chats, keys, memory, usage and settings are saved to your account, encrypted at rest, and synced across your devices and tabs; download or erase it any time
 - **Installable**: add it to your home screen or desktop
 - **Light and dark themes**, a sidebar on desktop and a menu on phones
@@ -240,8 +240,8 @@ Sign-up, log-in and sessions use **Better Auth** ([src/lib/server/auth.ts](src/l
 **How it's tested.**
 
 - **[accounts.test.ts](src/lib/server/accounts.test.ts): 16 integration tests** on the real routes and a real Postgres (PGlite, in memory). They cover sign-up, log-in being refused until the email is confirmed, short passwords, bad emails and wrong passwords, no plain password stored, log-out, a reset link that works once and logs out other devices, the same answer for unknown emails, the log-in rate limit, two users' data kept apart, encryption at rest (with a copied row refused), cross-site and signed-out writes refused, erasing data and deleting the account, the relay refusing signed-out visitors, and saved chats: kept out of the start-up load, readable only by their owner, bad names refused, and the 500-chat limit.
-- **[e2e/](e2e/): 51 browser checks** in Chrome against a production build, following the real confirmation and reset emails:
-  - [accounts.e2e.mjs](e2e/accounts.e2e.mjs) (18): sign-up and confirmation, old browser data moved into the account, a chat saved and still there after a reload and on a second device, a second user seeing none of it, log-out, being returned to the page you wanted, and the phone layout and menu.
+- **[e2e/](e2e/): 56 browser checks** in Chrome against a production build, following the real confirmation and reset emails:
+  - [accounts.e2e.mjs](e2e/accounts.e2e.mjs) (23): sign-up and confirmation, old browser data moved into the account, a chat saved and still there after a reload and on a second device, a second user seeing none of it, log-out, being returned to the page you wanted, the "Continue as" screen and switching accounts, and the phone layout and menu.
   - [password.e2e.mjs](e2e/password.e2e.mjs) (13): the forgot-password flow, mismatched passwords, a used link refused, other devices logged out, the old password refused and the new one keeping the data, changing the password in Settings, and deleting the account.
   - [history.e2e.mjs](e2e/history.e2e.mjs) (20): chats saved, listed and reopened (also after a reload), chats kept out of the start-up load, renaming, pinning, searching, the same chats on a second device, switching blocked while an answer is being written, an answer landing in the chat it was asked in, deleting (from the account too), and the phone menu.
 - **On the live site (19 December 2026).** The same checks were run against the deployed site at [synqai-nu.vercel.app](https://synqai-nu.vercel.app), with its Neon database and real Gmail delivery, using two throwaway accounts that were deleted afterwards. **All 29 passed:**

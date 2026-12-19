@@ -115,6 +115,11 @@ export async function signUp(page, { name, email, password, next = "/chat" }) {
 
 /** Logs in through the page. */
 export async function logIn(page, { email, password }) {
+  // The last email used here may be filled in already: clear it first.
+  const filled = await page.$eval("#email", (e) => e.value.length);
+  await page.click("#email");
+  await page.keyboard.press("End");
+  for (let i = 0; i < filled; i++) await page.keyboard.press("Backspace");
   await page.type("#email", email);
   await page.type("#password", password);
   await page.click('button[type="submit"]');
