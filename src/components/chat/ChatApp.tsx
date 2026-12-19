@@ -150,8 +150,10 @@ function EmptyState({ hasKeys, onPick }: { hasKeys: boolean; onPick: (t: string)
             </button>
           ))}
           <p className="text-xs leading-relaxed text-muted sm:col-span-2">
-            Also try: attach a PDF or Word file with the paperclip, speak your question with the mic, or turn on{" "}
-            <span className="font-medium text-text">Compare</span> above the message box to ask two models at once.
+            SynqAI picks a model for you, or choose one yourself from{" "}
+            <span className="font-medium text-text">Auto</span> at the top. Also try: attach a PDF or Word file with the
+            paperclip, speak your question with the mic, or turn on <span className="font-medium text-text">Compare</span>{" "}
+            above the message box to ask two models at once.
           </p>
         </div>
       ) : (
