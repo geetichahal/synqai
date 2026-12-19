@@ -56,9 +56,9 @@ export default function Home() {
               <span className="size-1.5 rounded-full bg-ok" aria-hidden="true" />
               {free.length} free providers · {free.reduce((n, p) => n + p.models.length, 0)} free models
             </p>
-            <h1 className="mt-5 font-display text-5xl font-bold leading-[1.05] tracking-tight sm:text-6xl">
+            <h1 className="mt-5 font-display text-5xl font-semibold leading-[1.05] tracking-tight sm:text-6xl">
               Every free AI.{" "}
-              <span className="whitespace-nowrap bg-gradient-to-r from-accent to-accent-2 bg-clip-text text-transparent">One chat.</span>
+              <span className="whitespace-nowrap text-accent">One chat.</span>
             </h1>
             <p className="mt-5 max-w-lg text-lg text-muted">
               Add your free keys for Gemini, Groq, NVIDIA and more. When one model&apos;s free quota runs out, SynqAI hands your conversation
@@ -67,11 +67,11 @@ export default function Home() {
             <div className="mt-8 flex flex-wrap gap-3">
               <Link
                 href="/setup"
-                className="rounded-full border-theme bg-accent px-6 py-3 font-semibold text-on-accent shadow-glow transition hover:scale-[1.03]"
+                className="rounded-lg bg-accent px-6 py-3 font-semibold text-on-accent transition"
               >
                 Get started free →
               </Link>
-              <a href="#how" className="rounded-full border-theme bg-surface px-6 py-3 font-semibold shadow-theme transition hover:shadow-glow">
+              <a href="#how" className="rounded-full border-theme bg-surface px-6 py-3 font-semibold shadow-theme transition hover:border-accent/40">
                 How it works
               </a>
               <InstallButton className="rounded-full px-4 py-3 font-semibold text-muted transition hover:text-text" />
@@ -180,11 +180,11 @@ export default function Home() {
         {/* CTA */}
         <section className="mx-auto max-w-6xl px-4 pb-20">
           <div className="rounded-theme border-theme bg-surface p-8 text-center shadow-theme sm:p-12">
-            <h2 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">Start with one free key.</h2>
+            <h2 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">Start with one free key.</h2>
             <p className="mx-auto mt-3 max-w-md text-muted">Gemini takes about a minute. Add more whenever you like; each one adds to your daily quota.</p>
             <Link
               href="/setup"
-              className="mt-7 inline-block rounded-full border-theme bg-accent px-7 py-3 font-semibold text-on-accent shadow-glow transition hover:scale-[1.03]"
+              className="mt-7 inline-block rounded-lg bg-accent px-7 py-3 font-semibold text-on-accent transition"
             >
               Add your first key →
             </Link>
@@ -200,7 +200,7 @@ function Section({ id, eyebrow, title, children }: { id: string; eyebrow: string
   return (
     <section id={id} className="mx-auto max-w-6xl scroll-mt-20 px-4 py-14">
       <p className="text-sm font-semibold text-accent">{eyebrow}</p>
-      <h2 className="mt-1 mb-6 font-display text-3xl font-bold tracking-tight sm:text-4xl">{title}</h2>
+      <h2 className="mt-1 mb-6 font-display text-3xl font-semibold tracking-tight sm:text-4xl">{title}</h2>
       {children}
     </section>
   );
@@ -209,7 +209,7 @@ function Section({ id, eyebrow, title, children }: { id: string; eyebrow: string
 function Node({ title, text, highlight, muted }: { title: string; text: string; highlight?: boolean; muted?: boolean }) {
   return (
     <div
-      className={`flex-1 rounded-theme border-theme p-4 shadow-theme ${highlight ? "bg-surface-2 shadow-glow" : "bg-surface"} ${muted ? "opacity-80" : ""}`}
+      className={`flex-1 rounded-theme border-theme p-4 shadow-theme ${highlight ? "bg-surface-2 " : "bg-surface"} ${muted ? "opacity-80" : ""}`}
     >
       <p className="font-semibold">{title}</p>
       <p className="mt-1.5 text-sm text-muted">{text}</p>
@@ -238,7 +238,7 @@ function ModelRow({ name, state, tone }: { name: string; state: string; tone: st
 function Step({ n, title, text }: { n: number; title: string; text: string }) {
   return (
     <li className="rounded-theme border-theme bg-surface p-5 shadow-theme">
-      <span className="flex size-8 items-center justify-center rounded-full bg-accent font-display font-bold text-on-accent">{n}</span>
+      <span className="flex size-8 items-center justify-center rounded-lg bg-accent font-display font-semibold text-on-accent">{n}</span>
       <p className="mt-3 font-semibold">{title}</p>
       <p className="mt-1 text-sm text-muted">{text}</p>
     </li>

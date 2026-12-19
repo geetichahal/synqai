@@ -46,7 +46,7 @@ export function DashboardView() {
 
   return (
     <PageShell wide>
-      <h1 className="font-display text-3xl font-bold tracking-tight">Quota</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Usage</h1>
       <p className="mt-1 max-w-2xl text-sm text-muted">
         How much free AI you have left. Counted from your own chats, so a provider&apos;s numbers can differ a little.
       </p>
@@ -78,14 +78,14 @@ export function DashboardView() {
           </div>
 
           <Card className="mt-6">
-            <h2 className="font-display text-lg font-bold">Requests answered, last 24 hours</h2>
+            <h2 className="font-display text-lg font-semibold">Requests answered, last 24 hours</h2>
             <p className="text-xs text-muted">Per hour, by provider</p>
             <div className="mt-4">
               <UsageChart slots={slots} providers={catalog.map((p) => p.id)} />
             </div>
           </Card>
 
-          <h2 className="mt-10 font-display text-xl font-bold">Free allowances</h2>
+          <h2 className="mt-10 font-display text-xl font-semibold">Free allowances</h2>
           <p className="mt-1 text-sm text-muted">
             One card per limit. Some providers share one limit across all their models.{" "}
             <Link href="/settings#limits" className="underline underline-offset-4 hover:text-text">
@@ -120,7 +120,7 @@ export function DashboardView() {
             </p>
           )}
 
-          <h2 className="mt-10 font-display text-xl font-bold">Recent activity</h2>
+          <h2 className="mt-10 font-display text-xl font-semibold">Recent activity</h2>
           <Card className="mt-4">
             {activity.length === 0 ? (
               <p className="text-sm text-muted">Nothing yet. Every answer and every switch is listed here.</p>
@@ -166,7 +166,7 @@ function Tile({ label, value, note, badge }: { label: string; value: string; not
         <p className="text-xs font-medium text-muted">{label}</p>
         {badge}
       </div>
-      <p className="mt-1 font-display text-3xl font-bold tracking-tight">{value}</p>
+      <p className="mt-1 font-display text-3xl font-semibold tracking-tight">{value}</p>
       <p className="mt-1 text-[11px] leading-snug text-muted">{note}</p>
     </Card>
   );

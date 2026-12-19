@@ -53,9 +53,9 @@ export function QuotaCalculator() {
 
       <div className="text-center md:text-left" aria-live="polite">
         <p className="text-sm font-medium text-muted">Free requests a day, added up</p>
-        <p className="mt-1 font-display text-6xl font-bold tracking-tight">
+        <p className="mt-1 font-display text-6xl font-semibold tracking-tight">
           {total.uncapped.length > 0 && total.requestsPerDay > 0 ? "≥ " : ""}
-          <span className="bg-gradient-to-r from-accent to-accent-2 bg-clip-text text-transparent">
+          <span className="text-accent">
             {total.requestsPerDay === 0 && total.uncapped.length > 0 ? "Lots" : num.format(total.requestsPerDay)}
           </span>
         </p>

@@ -164,7 +164,7 @@ export function Composer({
                 <button
                   type="button"
                   onClick={useSuggestion}
-                  className="rounded-full border-theme bg-accent px-3 py-1 text-xs font-semibold text-on-accent shadow-glow transition hover:brightness-110"
+                  className="rounded-lg bg-accent px-3 py-1 text-xs font-semibold text-on-accent transition hover:brightness-110"
                 >
                   Use this
                 </button>
@@ -192,7 +192,7 @@ export function Composer({
               key={p}
               type="button"
               onClick={() => submit(p)}
-              className="rounded-full border-theme bg-surface px-3 py-1 text-xs font-medium shadow-theme transition hover:shadow-glow"
+              className="rounded-full border-theme bg-surface px-3 py-1 text-xs font-medium shadow-theme transition hover:border-accent/40"
             >
               {p}
             </button>
@@ -219,7 +219,7 @@ export function Composer({
           setDragging(false);
           addFiles(e.dataTransfer.files);
         }}
-        className={`relative rounded-theme border-theme bg-surface p-2 shadow-theme transition focus-within:shadow-glow ${dragging ? "shadow-glow" : ""}`}
+        className={`relative rounded-theme border-theme bg-surface p-2 shadow-theme transition focus-within:shadow-glow ${dragging ? "border-accent shadow-glow" : ""}`}
       >
         {dragging && (
           <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center rounded-theme bg-surface/90 text-sm font-semibold text-accent">
@@ -379,7 +379,7 @@ export function Composer({
             type="button"
             onClick={onStop}
             aria-label="Stop"
-            className="grid size-11 shrink-0 place-items-center rounded-[calc(var(--radius)-4px)] border-theme bg-surface-2 transition hover:scale-105"
+            className="grid size-11 shrink-0 place-items-center rounded-[calc(var(--radius)-4px)] border-theme bg-surface-2 transition"
           >
             <span className="size-3.5 rounded-sm bg-text" />
           </button>
@@ -388,7 +388,7 @@ export function Composer({
             type="submit"
             aria-label="Send"
             disabled={!canSend}
-            className="grid size-11 shrink-0 place-items-center rounded-[calc(var(--radius)-4px)] border-theme bg-accent text-on-accent shadow-glow transition enabled:hover:scale-105 disabled:opacity-40 disabled:shadow-none"
+            className="grid size-11 shrink-0 place-items-center rounded-[calc(var(--radius)-4px)] border-theme bg-accent text-on-accent transition enabled:hover:opacity-90 disabled:opacity-40 disabled:shadow-none"
           >
             <svg viewBox="0 0 20 20" className="size-5" aria-hidden="true">
               <path d="M10 16V4M4.5 9.5L10 4l5.5 5.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />

@@ -52,7 +52,7 @@ export function KeyCard({ provider, defaultOpen = false }: { provider: ProviderC
       >
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="font-display text-base font-bold">{provider.name}</h3>
+            <h3 className="font-display text-base font-semibold">{provider.name}</h3>
             {provider.lane === "paid" && <Badge tone="warn">Paid</Badge>}
             {guide?.recommended && <Badge tone="accent">Recommended</Badge>}
           </div>
@@ -119,7 +119,7 @@ export function KeyCard({ provider, defaultOpen = false }: { provider: ProviderC
                 </button>
               </div>
               <button type="submit" disabled={testing || (!value.trim() && !saved)} className={buttonPrimary}>
-                {value.trim() ? "Save & test" : "Remove"}
+ {value.trim() ? "Save & test" : "Remove"}
               </button>
             </div>
 

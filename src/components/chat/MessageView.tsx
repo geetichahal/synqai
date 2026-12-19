@@ -34,7 +34,7 @@ export function MessageView({
           </ul>
         ) : null}
         <div
-          className="max-w-[85%] whitespace-pre-wrap rounded-theme rounded-br-md border-theme px-4 py-2.5 text-on-accent shadow-theme"
+          className="max-w-[85%] whitespace-pre-wrap rounded-theme rounded-br-md px-4 py-2.5 text-[15px] leading-relaxed text-text"
           style={{ background: "var(--user-bubble)" }}
         >
           {message.content}

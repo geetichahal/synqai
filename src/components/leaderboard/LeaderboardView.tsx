@@ -73,7 +73,7 @@ export function LeaderboardView() {
 
   return (
     <PageShell wide>
-      <h1 className="font-display text-3xl font-bold tracking-tight">Leaderboard</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Leaderboard</h1>
       <p className="mt-1 max-w-2xl text-sm text-muted">
         Which models work best for you, from your own chats: your 👍 and 👎, the answers you pick in compare mode, how often a model fails,
         and how fast it starts answering. Counted from your own chats only.
@@ -134,8 +134,8 @@ export function LeaderboardView() {
                   key={t.id}
                   type="button"
                   onClick={() => setTopic(t.id)}
-                  className={`rounded-theme border-theme bg-surface p-4 text-left shadow-theme transition hover:shadow-glow ${
-                    topic === t.id ? "shadow-glow" : ""
+                  className={`rounded-theme border-theme bg-surface p-4 text-left shadow-theme transition hover:border-accent/40 ${
+                    topic === t.id ? "" : ""
                   }`}
                 >
                   <p className="text-xs font-medium text-muted">{t.label}</p>
@@ -158,7 +158,7 @@ export function LeaderboardView() {
           </div>
 
           {/* The table */}
-          <h2 className="mt-10 font-display text-xl font-bold">
+          <h2 className="mt-10 font-display text-xl font-semibold">
             {topic === "all" ? "All questions" : `${TOPICS.find((t) => t.id === topic)!.label} questions`}
           </h2>
           {ranked.length === 0 ? (
@@ -246,7 +246,7 @@ function Dot({ provider }: { provider: Row["provider"] }) {
 function ScoreBar({ score }: { score: number }) {
   return (
     <span className="flex items-center gap-2">
-      <span className="font-display text-lg font-bold tabular-nums">{score}</span>
+      <span className="font-display text-lg font-semibold tabular-nums">{score}</span>
       <span className="h-1.5 w-full min-w-12 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
         <span className="block h-full rounded-full bg-accent" style={{ width: `${score}%` }} />
       </span>
@@ -274,7 +274,7 @@ function TryFirst({ first, canTry, onClick }: { first: boolean; canTry: boolean;
       type="button"
       onClick={onClick}
       title="Auto mode will try this model before the others"
-      className="whitespace-nowrap rounded-full border-theme bg-surface-2 px-3 py-1 text-xs font-semibold transition hover:shadow-glow"
+      className="whitespace-nowrap rounded-full border-theme bg-surface-2 px-3 py-1 text-xs font-semibold transition hover:border-accent/40"
     >
       Try it first
     </button>
@@ -303,19 +303,19 @@ function Table({
           <tr>
             <th scope="col" className={`${th} w-10`}>#</th>
             <th scope="col" className={th}>Model</th>
-            <th scope="col" className={`${th} w-40`} aria-sort={sort("score")}>Score</th>
+ <th scope="col" className={`${th} w-40`} aria-sort={sort("score")}>Score</th>
             <th scope="col" className={th} aria-sort={sort("satisfaction")}>Your votes</th>
             <th scope="col" className={th} aria-sort={sort("reliability")}>Reliability</th>
             <th scope="col" className={th} aria-sort={sort("speed")}>First words</th>
             <th scope="col" className={th}>Writing speed</th>
-            <th scope="col" className={th}>Answers</th>
-            <th scope="col" className={th}><span className="sr-only">Auto order</span></th>
+ <th scope="col" className={th}>Answers</th>
+ <th scope="col" className={th}><span className="sr-only">Auto order</span></th>
           </tr>
         </thead>
         <tbody className="divide-y divide-grid">
           {rows.map((r, i) => (
             <tr key={`${r.provider}/${r.model}`}>
-              <td className="px-3 py-3 font-display text-lg font-bold tabular-nums text-muted">{i + 1}</td>
+              <td className="px-3 py-3 font-display text-lg font-semibold tabular-nums text-muted">{i + 1}</td>
               <td className="px-3 py-3">
                 <p className="flex items-center gap-1.5 font-semibold">
                   <Dot provider={r.provider} />
@@ -353,7 +353,7 @@ function MobileRow({ row: r, rank, first, canTry, onTryFirst }: { row: Row; rank
   return (
     <li className="rounded-theme border-theme bg-surface p-4 shadow-theme">
       <div className="flex items-start gap-3">
-        <span className="font-display text-2xl font-bold tabular-nums text-muted">{rank}</span>
+        <span className="font-display text-2xl font-semibold tabular-nums text-muted">{rank}</span>
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-1.5 truncate font-semibold">
             <Dot provider={r.provider} />

@@ -83,7 +83,7 @@ export function HeroDemo() {
         {state.models.map((m, i) => {
           const active = last.by === i;
           return (
-            <li key={m.name} className={`rounded-[calc(var(--radius)-6px)] border-theme p-2 transition ${active ? "bg-surface-2 shadow-glow" : ""}`}>
+            <li key={m.name} className={`rounded-[calc(var(--radius)-6px)] border-theme p-2 transition ${active ? "bg-surface-2 " : ""}`}>
               <p className="truncate text-[11px] font-semibold" title={m.name}>
                 {m.name.replace(/ \(.*\)$/, "")}
               </p>
@@ -121,7 +121,7 @@ export function HeroDemo() {
           return (
             <div key={index} className="animate-rise space-y-2">
               <p
-                className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md border-theme px-3 py-2 text-on-accent"
+                className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md border-theme px-3 py-2 text-text"
                 style={{ background: "var(--user-bubble)" }}
               >
                 {t.question}
@@ -151,7 +151,7 @@ export function HeroDemo() {
           type="button"
           onClick={() => ask(last.by === -1)}
           disabled={typing}
-          className="rounded-full border-theme bg-accent px-3.5 py-1.5 text-xs font-semibold text-on-accent transition enabled:hover:brightness-110 disabled:opacity-50"
+          className="rounded-lg bg-accent px-3.5 py-1.5 text-xs font-semibold text-on-accent transition enabled:hover:brightness-110 disabled:opacity-50"
         >
           {last.by === -1 ? "Start a new day" : "Ask the next question"}
         </button>

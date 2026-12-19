@@ -7,7 +7,7 @@ export function InstallButton({ className = "" }: { className?: string }) {
   if (!canInstall) return null;
   return (
     <button type="button" onClick={() => void promptInstall()} className={className}>
-      Install app
+ Install app
     </button>
   );
 }

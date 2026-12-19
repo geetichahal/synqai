@@ -96,14 +96,14 @@ function AnswerCard({
   const tokens = a.usage ? a.usage.inputTokens + a.usage.outputTokens : undefined;
   return (
     <article
-      className={`flex min-w-0 flex-col rounded-theme border-theme bg-surface shadow-theme transition ${chosen ? "shadow-glow" : ""} ${className}`}
+      className={`flex min-w-0 flex-col rounded-theme border-theme bg-surface shadow-theme transition ${chosen ? "" : ""} ${className}`}
     >
       <header className="flex items-start gap-2 border-b-[length:var(--border-width)] border-grid px-4 py-2.5">
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold">{modelLabel(a.provider, a.model)}</p>
           <p className="truncate text-[11px] text-muted">{providerName(a.provider)}</p>
         </div>
-        {chosen && <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-on-accent">✓ In chat</span>}
+        {chosen && <span className="shrink-0 rounded-md bg-accent px-2 py-0.5 text-[11px] font-semibold text-on-accent">✓ In chat</span>}
         {a.status === "streaming" && <span className="shrink-0 text-[11px] text-muted">Writing…</span>}
       </header>
 
@@ -138,7 +138,7 @@ function AnswerCard({
             <button
               type="button"
               onClick={onChoose}
-              className="ml-auto rounded-full border-theme bg-surface-2 px-3 py-1 font-semibold text-text transition hover:shadow-glow"
+              className="ml-auto rounded-full border-theme bg-surface-2 px-3 py-1 font-semibold text-text transition hover:border-accent/40"
             >
               Continue with this one
             </button>

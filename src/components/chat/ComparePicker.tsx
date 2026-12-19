@@ -49,7 +49,7 @@ export function ComparePicker({ disabled }: { disabled: boolean }) {
         disabled={disabled}
         onClick={() => save({ on: !on, models: picks })}
         className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border-theme px-3 py-1 font-semibold transition disabled:opacity-50 ${
-          on ? "bg-accent text-on-accent shadow-glow" : "bg-surface text-muted hover:text-text"
+          on ? "bg-accent text-on-accent " : "bg-surface text-muted hover:text-text"
         }`}
       >
         <svg viewBox="0 0 20 20" className="size-3.5" aria-hidden="true">

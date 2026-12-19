@@ -31,7 +31,7 @@ export function PaidConfirm({ pending }: { pending: PendingPaid }) {
         className="animate-rise w-full max-w-sm rounded-theme border-theme bg-surface p-6 shadow-theme"
       >
         <p className="text-xs font-semibold uppercase tracking-wider text-warn">No free model available right now</p>
-        <h2 id="paid-title" className="mt-2 font-display text-xl font-bold">
+        <h2 id="paid-title" className="mt-2 font-display text-xl font-semibold">
           Use {modelLabel(offer.provider, offer.model)} for this reply?
         </h2>
         <div id="paid-desc" className="mt-3 space-y-1 text-sm text-muted">
@@ -58,7 +58,7 @@ export function PaidConfirm({ pending }: { pending: PendingPaid }) {
           <button
             ref={yesRef}
             onClick={() => answer(true)}
-            className="flex-1 rounded-[calc(var(--radius)-4px)] border-theme bg-accent px-4 py-2.5 text-sm font-semibold text-on-accent shadow-glow transition hover:brightness-110"
+            className="flex-1 rounded-[calc(var(--radius)-4px)] border-theme bg-accent px-4 py-2.5 text-sm font-semibold text-on-accent transition hover:brightness-110"
           >
             Use it
           </button>

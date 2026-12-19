@@ -31,7 +31,7 @@ export function SiteHeader() {
         </Link>
         <Link
           href="/signup"
-          className="shrink-0 rounded-full border-theme bg-accent px-3.5 py-1.5 text-sm font-semibold text-on-accent shadow-glow transition hover:brightness-110"
+          className="shrink-0 rounded-lg bg-accent px-3.5 py-1.5 text-sm font-semibold text-on-accent transition hover:brightness-110"
         >
           Sign up
         </Link>

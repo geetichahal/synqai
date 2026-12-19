@@ -21,9 +21,8 @@ export function SetupView() {
   return (
     <PageShell>
       <div className="animate-rise">
-        <p className="text-sm font-semibold uppercase tracking-wider text-accent">Setup</p>
-        <h1 className="mt-2 font-display text-3xl font-bold tracking-tight sm:text-4xl">Add your free AI keys</h1>
-        <p className="mt-3 max-w-xl text-muted">
+        <h1 className="text-2xl font-semibold tracking-tight">API keys</h1>
+        <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted">
           Each provider gives students a free allowance. Add one key to start; add more and SynqAI can keep going when one runs out.
           Your keys are saved to your account, encrypted, and only sent to the provider they belong to.
         </p>
@@ -42,7 +41,7 @@ export function SetupView() {
             href="/chat"
             aria-disabled={working === 0}
             className={`rounded-full border-theme px-5 py-2 text-sm font-semibold transition ${
-              working > 0 ? "bg-accent text-on-accent shadow-glow hover:scale-105" : "pointer-events-none bg-surface-2 text-muted"
+              working > 0 ? "bg-accent text-on-accent " : "pointer-events-none bg-surface-2 text-muted"
             }`}
           >
             Start chatting →
@@ -58,7 +57,7 @@ export function SetupView() {
 
       <div className="mt-10">
         <button type="button" onClick={() => setShowPaid((s) => !s)} aria-expanded={showPaid} className="text-left">
-          <h2 className="font-display text-lg font-bold">Optional: paid models {showPaid ? "▾" : "▸"}</h2>
+          <h2 className="font-display text-lg font-semibold">Optional: paid models {showPaid ? "▾" : "▸"}</h2>
           <p className="mt-1 text-sm text-muted">
             If you already have API credits, SynqAI can use Claude or GPT as a last resort when every free model is out. It asks first
             and never goes over the monthly cap you set in Settings.

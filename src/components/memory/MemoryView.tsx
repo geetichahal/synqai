@@ -26,7 +26,7 @@ export function MemoryView() {
 
   return (
     <PageShell>
-      <h1 className="font-display text-3xl font-bold tracking-tight">Memory</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Memory</h1>
       <p className="mt-2 text-sm text-muted">
         SynqAI keeps a short summary of long chats and a few notes about you, so whichever model answers next, on any provider, knows the
         context without being sent the whole chat again. It&apos;s saved privately to your account and sent only to the model that answers.
@@ -43,7 +43,7 @@ export function MemoryView() {
       </div>
 
       <section className={`mt-10 transition ${memory.enabled ? "" : "opacity-60"}`}>
-        <h2 className="font-display text-xl font-bold">Notes about you</h2>
+        <h2 className="font-display text-xl font-semibold">Notes about you</h2>
         <p className="mt-1 text-sm text-muted">
           Lasting facts, like your course or exam dates, used in every chat. Some are picked up from your chats (marked “Learned”); passwords,
           keys and contact details are never saved. {memory.notes.length} of {MAX_NOTES}.
@@ -76,7 +76,7 @@ export function MemoryView() {
             maxLength={200}
             placeholder="e.g. 3rd-year CSE student, DBMS exam on 18 Dec"
             className={inputClass}
-          />
+ />
           <button type="submit" disabled={!draft.trim() || memory.notes.length >= MAX_NOTES} className={`${buttonPrimary} shrink-0`}>
             Add
           </button>
@@ -84,7 +84,7 @@ export function MemoryView() {
       </section>
 
       <section className={`mt-10 transition ${memory.enabled ? "" : "opacity-60"}`}>
-        <h2 className="font-display text-xl font-bold">Summary of this chat</h2>
+        <h2 className="font-display text-xl font-semibold">Summary of this chat</h2>
         {memory.summary ? (
           <SummaryEditor
             key={memory.summary.updatedAt}
@@ -156,7 +156,7 @@ function NoteRow({ note, onSave, onDelete }: { note: MemoryNote; onSave: (text: 
             Edit note
           </label>
           <input id={`note-${note.id}`} value={text} onChange={(e) => setText(e.target.value)} maxLength={200} autoFocus className={inputClass} />
-          <button type="submit" className={`${buttonPrimary} shrink-0`}>
+ <button type="submit" className={`${buttonPrimary} shrink-0`}>
             Save
           </button>
           <button
@@ -201,11 +201,11 @@ function SummaryEditor({ text, meta, onSave, onClear }: { text: string; meta: st
         <div className="flex-1" />
         {changed && (
           <button type="button" onClick={() => onSave(value.trim())} disabled={!value.trim()} className={buttonPrimary}>
-            Save changes
+ Save changes
           </button>
         )}
         <button type="button" onClick={onClear} className={buttonSecondary}>
-          Clear summary
+ Clear summary
         </button>
       </div>
     </div>

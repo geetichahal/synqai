@@ -69,7 +69,7 @@ export function ModelPicker({ disabled }: { disabled?: boolean }) {
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="flex items-center gap-2 rounded-full border-theme bg-surface px-3 py-1.5 text-sm font-medium shadow-theme transition hover:shadow-glow disabled:opacity-60"
+        className="flex items-center gap-2 rounded-full border-theme bg-surface px-3 py-1.5 text-sm font-medium shadow-theme transition hover:border-accent/40 disabled:opacity-60"
       >
         {mode.type === "auto" ? <SyncMark className="size-4" /> : <span className="size-2 rounded-full bg-accent" />}
         <span className="max-w-[7rem] truncate sm:max-w-[11rem]">{current}</span>

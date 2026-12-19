@@ -140,7 +140,7 @@ function ModelsSection() {
       })}
       {settings.order && (
         <button type="button" className={buttonSecondary} onClick={() => settingsStore.set((s) => ({ ...s, order: undefined }))}>
-          Reset order
+ Reset order
         </button>
       )}
     </Section>
@@ -397,8 +397,8 @@ function AccountSection() {
           <p className="text-sm font-medium sm:pt-2.5">Password</p>
           <div className="grid max-w-xs gap-2">
             <input type="password" aria-label="Current password" placeholder="Current password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} className={inputClass} />
-            <input type="password" aria-label="New password" placeholder="New password (8+ characters)" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} className={inputClass} />
-            <button type="submit" className={`${buttonSecondary} justify-self-start`} disabled={busy === "password" || !current || !next}>
+ <input type="password" aria-label="New password" placeholder="New password (8+ characters)" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} className={inputClass} />
+ <button type="submit" className={`${buttonSecondary} justify-self-start`} disabled={busy === "password" || !current || !next}>
               {busy === "password" ? "Changing…" : "Change password"}
             </button>
             {pwMsg && (
@@ -413,7 +413,7 @@ function AccountSection() {
           <button
             type="button"
             className={buttonSecondary}
-            disabled={busy === "logout"}
+ disabled={busy === "logout"}
             onClick={async () => {
               setBusy("logout");
               await signOut();
@@ -453,10 +453,10 @@ function DeleteAccount() {
         >
           <input type="password" aria-label="Your password" placeholder="Your password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className={`${inputClass} max-w-[220px]`} autoFocus />
           <button type="submit" className={buttonDanger} disabled={busy || !password}>
-            {busy ? "Deleting…" : "Delete forever"}
+ {busy ? "Deleting…" : "Delete forever"}
           </button>
           <button type="button" className={buttonGhost} onClick={() => setOpen(false)}>
-            Cancel
+ Cancel
           </button>
           {error && (
             <p role="alert" className="w-full text-sm text-danger">
@@ -503,7 +503,7 @@ function DataSection() {
     <Section id="data" title="Your data" intro="Everything below is saved to your account, encrypted at rest. Download a copy or erase it at any time.">
       <div className="flex flex-wrap gap-2">
         <button type="button" className={buttonSecondary} onClick={() =>
-            act("Clear the chat", () => {
+ act("Clear the chat", () => {
               chatStore.set([]);
               memoryStore.set((m) => ({ ...m, summary: null }));
             })
@@ -529,7 +529,7 @@ function DataSection() {
           Remove all keys
         </button>
         <button type="button" className={buttonSecondary} onClick={exportData}>
-          Download my data
+ Download my data
         </button>
         <button
           type="button"
