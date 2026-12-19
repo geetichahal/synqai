@@ -15,6 +15,7 @@ SynqAI is a chat app for students who don't want to pay for AI. You add your own
 - **Automatic switching** between free providers before a rate limit or daily quota is hit, with the conversation carried over and trimmed to fit each model's context window
 - **Model picker**: stay on *Auto*, or lock the chat to one model
 - **Choose who goes first**: the *First* button next to Compare lists your models in the order SynqAI tries them; click one to make it first, or nudge any up or down
+- **Chat history**: every conversation is saved to your account and listed in the sidebar (Pinned, Today, Yesterday, Previous 7 days…); search, rename, pin or delete chats, and pick up any of them on another device
 - **Memory across providers**: a running summary of long chats and notes about you, given to whichever model answers; view, edit or clear it all on the Memory page
 - **Compare mode**: send one question to 2 or 3 free models, see the answers side by side, and choose which one the chat continues with
 
@@ -156,7 +157,22 @@ Switching passes the whole conversation to the next model, but free tiers limit 
 - **A summary of this chat.** When the older messages (everything except the last 6) pass about 2,500 tokens, one free request folds them into a running summary just before the next question. Every model then gets the summary plus the recent messages, whichever provider it's on. If no model can summarise right now, the chat simply sends the full history.
 - **Notes about the student**: lasting facts like course, exam dates or preferred explanation style. The summariser suggests them; the student can add their own. Anything that looks like a password, key or card number is never saved, even if a model suggests it.
 
-Both go into the one system message, so every provider reads them the same way. Each answer says what memory it used ("Memory: 3 notes · 8 earlier messages summarised"), and the `/memory` page lets the student view, edit, add, delete or clear everything, or switch memory off. Starting a new chat clears the summary and keeps the notes.
+Both go into the one system message, so every provider reads them the same way. Each answer says what memory it used ("Memory: 3 notes · 8 earlier messages summarised"), and the `/memory` page lets the student view, edit, add, delete or clear everything, or switch memory off. Each saved chat keeps its own summary, so reopening an old chat brings its summary back; the notes are shared by all chats.
+
+### Chat history
+
+Every conversation is saved as it happens, titled after its first question, and listed in the sidebar (in the phone menu on small screens), newest first, under **Pinned**, **Today**, **Yesterday**, **Previous 7 days**, **Previous 30 days** and then by month. [src/lib/client/chats.ts](src/lib/client/chats.ts) and [ChatList.tsx](src/components/shell/ChatList.tsx):
+
+- **New chat** starts an empty conversation and keeps the old one in the list. Clicking a chat opens it where you left off, and a reload reopens the same chat.
+- **Search chats** matches every word you type against the titles and first questions.
+- **The ⋯ menu** on each chat can **rename** it, **pin** it to the top, or **delete** it (after a confirmation). Settings has **Delete all chats**.
+- **One row per chat.** The list is loaded at start-up, but each conversation is its own encrypted row, fetched only when it's opened, so the app starts just as fast with hundreds of chats. A chat opened on one device is there on the next. Up to 500 chats are kept; past that, the app asks you to delete some old ones.
+- **Answers land where they were asked.** While an answer is still coming in, the other chats can't be opened (press Stop to switch now), so a reply never ends up in the wrong conversation.
+- **Nothing is lost on upgrade.** The single conversation saved by earlier versions moves into the list on first load.
+
+![Chat history, dark theme: chats grouped by day with one pinned, and the ⋯ menu open with Rename, Pin to top and Delete](docs/images/history.png)
+
+<p align="center"><img src="docs/images/history-phone.png" alt="Chat history on a phone: the menu lists the saved chats under the page links" width="300"></p>
 
 ### Compare mode
 
@@ -214,19 +230,20 @@ Sign-up, log-in and sessions use **Better Auth** ([src/lib/server/auth.ts](src/l
 - **Passwords** are stored only as salted scrypt hashes. Log-in (5 a minute), sign-up, reset and resend requests are rate-limited per address, with the counts in the database so they hold across serverless instances. On Vercel the address comes from a header the platform sets, which a client can't fake.
 - **Sessions** are database rows behind an HTTP-only, secure cookie, for 7 days ("keep me logged in") or until the browser closes.
 
-**Each student's data** is one row per kind (chat, keys, settings, quota, memory, leaderboard…) in a `user_data` table, through [/api/data](src/app/api/data/route.ts) ([user-data.ts](src/lib/server/user-data.ts)):
+**Each student's data** is one row per kind (the chat list, keys, settings, quota, memory, leaderboard…) plus one row per saved chat, in a `user_data` table, through [/api/data](src/app/api/data/route.ts) ([user-data.ts](src/lib/server/user-data.ts)):
 
 - **Isolation.** The user id always comes from the session, never from the request, and every query is filtered by it, so no request can reach another student's rows. Only the known data names are accepted, bodies must be JSON under 4 MB, and changes must come from SynqAI's own pages (the `Origin` is checked).
 - **Encrypted at rest.** Every value is encrypted with AES-256-GCM using `DATA_ENCRYPTION_KEY`, which is kept out of the database. The user id and data name are bound in as associated data, so a row copied into another account can't be decrypted there.
 - **In the browser** ([account.ts](src/lib/client/account.ts)), the stores keep working as before on an in-memory copy loaded at start-up. Each change is saved a moment later (one request per kind of data), retried with backoff when offline, sent on the way out if the tab closes, and shared with other open tabs. The sidebar shows "All changes saved", "Saving…" or "Offline". Data saved in the browser by the earlier, account-free version is moved into the account at first sign-in.
-- **Settings** can change your name or password, log out, download everything as JSON, erase all data, or delete the account (password required).
+- **Settings** can change your name or password, log out, download everything as JSON (every chat included), delete all chats, erase all data, or delete the account (password required).
 
 **How it's tested.**
 
-- **[accounts.test.ts](src/lib/server/accounts.test.ts): 12 integration tests** on the real routes and a real Postgres (PGlite, in memory). They cover sign-up, log-in being refused until the email is confirmed, short passwords, bad emails and wrong passwords, no plain password stored, log-out, a reset link that works once and logs out other devices, the same answer for unknown emails, the log-in rate limit, two students' data kept apart, encryption at rest (with a copied row refused), cross-site and signed-out writes refused, erasing data and deleting the account, and the relay refusing signed-out visitors.
-- **[e2e/](e2e/): 31 browser checks** in Chrome against a production build, following the real confirmation and reset emails:
+- **[accounts.test.ts](src/lib/server/accounts.test.ts): 16 integration tests** on the real routes and a real Postgres (PGlite, in memory). They cover sign-up, log-in being refused until the email is confirmed, short passwords, bad emails and wrong passwords, no plain password stored, log-out, a reset link that works once and logs out other devices, the same answer for unknown emails, the log-in rate limit, two students' data kept apart, encryption at rest (with a copied row refused), cross-site and signed-out writes refused, erasing data and deleting the account, the relay refusing signed-out visitors, and saved chats: kept out of the start-up load, readable only by their owner, bad names refused, and the 500-chat limit.
+- **[e2e/](e2e/): 51 browser checks** in Chrome against a production build, following the real confirmation and reset emails:
   - [accounts.e2e.mjs](e2e/accounts.e2e.mjs) (18): sign-up and confirmation, old browser data moved into the account, a chat saved and still there after a reload and on a second device, a second student seeing none of it, log-out, being returned to the page you wanted, and the phone layout and menu.
   - [password.e2e.mjs](e2e/password.e2e.mjs) (13): the forgot-password flow, mismatched passwords, a used link refused, other devices logged out, the old password refused and the new one keeping the data, changing the password in Settings, and deleting the account.
+  - [history.e2e.mjs](e2e/history.e2e.mjs) (20): chats saved, listed and reopened (also after a reload), chats kept out of the start-up load, renaming, pinning, searching, the same chats on a second device, switching blocked while an answer is being written, an answer landing in the chat it was asked in, deleting (from the account too), and the phone menu.
 - **On the live site (19 December 2026).** The same checks were run against the deployed site at [synqai-nu.vercel.app](https://synqai-nu.vercel.app), with its Neon database and real Gmail delivery, using two throwaway accounts that were deleted afterwards. **All 29 passed:**
   - *Signing in:* the emailed confirmation link signs the student in; the session cookie is `HttpOnly`, `Secure` and `SameSite=Lax`; a second device logs in with email and password and sees the same saved data; logging out on one device leaves the other signed in.
   - *Saving data:* a value saved to the account reads back from the database; malformed JSON is refused (400) and anything over 4 MB is refused (413).
