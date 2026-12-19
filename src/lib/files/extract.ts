@@ -1,7 +1,7 @@
 "use client";
 /**
  * Reads a file's text in the browser. The PDF and Word readers are large, so
- * they're loaded only when the student first attaches one of those files.
+ * they're loaded only when the user first attaches one of those files.
  */
 import { kindOf, makeFileText, type FileText } from "./files";
 

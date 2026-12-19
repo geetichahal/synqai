@@ -1,5 +1,5 @@
 /**
- * The student's model order. The router always tries free models before
+ * The user's model order. The router always tries free models before
  * paid ones, so moves stay within a lane.
  */
 import type { ProviderConfig } from "../providers/types";

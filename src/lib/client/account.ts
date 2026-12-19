@@ -2,14 +2,14 @@
 /**
  * The signed-in account in the browser.
  *
- * Opening the app loads the student's data from /api/data into the stores'
+ * Opening the app loads the user's data from /api/data into the stores'
  * in-memory copy (lib/client/store.ts). Each change is then saved back to the
  * server: one PUT per kind of data, a moment after the last change, retried
  * if the network drops. Other open tabs hear about changes over a
  * BroadcastChannel, so they stay in step without reloading.
  *
  * Data saved in this browser before accounts existed is moved into the
- * account the first time the student signs in here.
+ * account the first time the user signs in here.
  */
 import { createAuthClient } from "better-auth/react";
 import { useSyncExternalStore } from "react";

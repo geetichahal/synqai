@@ -10,7 +10,7 @@ describe("completeOrder", () => {
     expect(completeOrder(undefined, CATALOG)).toEqual(defaultOrder(CATALOG));
   });
 
-  it("keeps the student's order, drops retired models and adds new ones at the end", () => {
+  it("keeps the user's order, drops retired models and adds new ones at the end", () => {
     const saved = [ref("groq", "llama-3.1-8b-instant"), ref("nvidia", "retired-model"), ref("gemini", "gemini-3.5-flash-lite")];
     const out = completeOrder(saved, CATALOG);
     expect(out.slice(0, 2)).toEqual([saved[0], saved[2]]);

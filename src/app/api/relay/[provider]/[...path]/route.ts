@@ -1,7 +1,7 @@
 /**
  * Forwards a chat request to an AI provider and streams the reply back.
  *
- * Stateless on purpose: no logging, no storage. Only signed-in students can use
+ * Stateless on purpose: no logging, no storage. Only signed-in users can use
  * it, and only the 8 provider APIs and their chat / model-list endpoints are
  * allowed (see providers/endpoints.ts), so it can't be used as an open proxy.
  */
@@ -44,7 +44,7 @@ async function relay(request: Request, { params }: Context): Promise<Response> {
 
   let upstream: Response;
   try {
-    // request.signal: if the student presses Stop, the provider request is cancelled too.
+    // request.signal: if the user presses Stop, the provider request is cancelled too.
     upstream = await fetch(target, { method: request.method, headers, body, signal: request.signal });
   } catch {
     return error(502, "Could not reach the provider");

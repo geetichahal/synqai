@@ -1,5 +1,5 @@
 /**
- * Light and dark. The choice is saved in localStorage; until the student picks
+ * Light and dark. The choice is saved in localStorage; until the user picks
  * one, the theme follows the device.
  *
  * THEME_INIT_SCRIPT runs in <head> before the page paints, so there is never

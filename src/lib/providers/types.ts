@@ -73,7 +73,7 @@ export interface ProviderConfig {
   limits?: QuotaLimits;
   /** Paid lane only: per-model prices, keyed by model id. */
   pricing?: Record<string, Pricing>;
-  /** Where students get a key. Shown in the onboarding guide. */
+  /** Where users get a key. Shown in the onboarding guide. */
   keyUrl: string;
 }
 

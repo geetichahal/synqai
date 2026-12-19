@@ -1,5 +1,5 @@
 /**
- * Tiny stores for the student's data, read with React's useSyncExternalStore.
+ * Tiny stores for the user's data, read with React's useSyncExternalStore.
  *
  * Everything personal (keys, chats, quota, spend) belongs to the signed-in
  * account and is saved on the server. The server renders with the defaults,
@@ -29,7 +29,7 @@ export interface LocalStore<T> {
 export const STORAGE_FULL_EVENT = "synqai:storage-full";
 
 /**
- * Where stores read and write: an in-memory copy of the signed-in student's
+ * Where stores read and write: an in-memory copy of the signed-in user's
  * data, filled from their account when the app opens (lib/client/account.ts).
  * Every change is handed to the account layer, which saves it to the server.
  * Signed out, the copy is empty, so pages see no data.
@@ -168,7 +168,7 @@ export interface ReplyMeta {
   remembering?: boolean;
   error?: string;
   retryAt?: number;
-  /** The student's 👍 / 👎 on this answer. */
+  /** The user's 👍 / 👎 on this answer. */
   rating?: 1 | -1;
 }
 
@@ -214,13 +214,13 @@ export const quotaStore = createLocalStore<TrackerState | null>("synqai:quota", 
 export const spendStore = createLocalStore<SpendState | null>("synqai:spend", null);
 /** Result of the last "Test key" per provider, including its live model list. */
 export const checksStore = createLocalStore<Partial<Record<ProviderId, KeyCheck>>>("synqai:checks", {});
-/** The student's own free-tier limits, on top of the catalog's estimates. */
+/** The user's own free-tier limits, on top of the catalog's estimates. */
 export const limitsStore = createLocalStore<LimitOverrides>("synqai:limits", {});
 /** Recent answers and switches, for the dashboard. */
 export const activityStore = createLocalStore<ActivityEntry[]>("synqai:activity", EMPTY_ACTIVITY);
-/** Notes about the student and the summary of this chat (see lib/memory). */
+/** Notes about the user and the summary of this chat (see lib/memory). */
 export const memoryStore = createLocalStore<MemoryState>("synqai:memory", EMPTY_MEMORY);
-/** Budget alerts the student closed this month (each shows once). */
+/** Budget alerts the user closed this month (each shows once). */
 export const budgetAlertsStore = createLocalStore<AlertsSeen | null>("synqai:budget-alerts", null);
 /** One record per answer, for the model leaderboard (see lib/leaderboard). */
 export const runsStore = createLocalStore<RunRecord[]>("synqai:runs", []);

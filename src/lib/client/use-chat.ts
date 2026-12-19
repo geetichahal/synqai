@@ -26,7 +26,7 @@ import { chatMessages, chatStore, ensureCurrentChat, memoryFor, newChat, setChat
 import { activityStore, runsStore, memoryStore, checksStore, keysStore, limitsStore, quotaStore, settingsStore, spendStore, type UiMessage } from "./store";
 
 export const SYSTEM_PROMPT =
-  "You are SynqAI, a helpful study assistant for students. Answer clearly and accurately. Use Markdown for structure and code.";
+  "You are SynqAI, a helpful AI assistant. Answer clearly and accurately. Use Markdown for structure and code.";
 
 export interface PendingPaid {
   offer: PaidOffer;
@@ -35,7 +35,7 @@ export interface PendingPaid {
 
 const newId = () => crypto.randomUUID();
 
-/** Messages that count as conversation: the student's, and answers that finished. */
+/** Messages that count as conversation: the user's, and answers that finished. */
 export function finishedMessages(history: UiMessage[]): UiMessage[] {
   return history.filter((m) => m.role === "user" || (m.meta?.status === "done" && m.content));
 }
@@ -87,7 +87,7 @@ async function updateMemory(
   const result = parseSummary(text);
   if (!result) return;
   memoryStore.set((m) => ({ ...m, notes: mergeNotes(m.notes, result.facts, Date.now(), newId) }));
-  // The summary belongs to this conversation; the notes are about the student, so they're shared.
+  // The summary belongs to this conversation; the notes are about the user, so they're shared.
   setSummary(chatId, (prev) => ({
     text: result.summary,
     coveredUntil: fold.at(-1)!.id,
@@ -108,7 +108,7 @@ export function useChat() {
     if (!content || abortRef.current) return;
 
     const userMessage: UiMessage = { id: newId(), role: "user", content, createdAt: Date.now(), ...(attached ? { files: attached } : {}) };
-    // Bound to this conversation: the answer lands here even if the student opens another page meanwhile.
+    // Bound to this conversation: the answer lands here even if the user opens another page meanwhile.
     const chatId = ensureCurrentChat();
     const conversationStore = chatMessages(chatId);
     conversationStore.set((prev) => [...prev, userMessage]);
@@ -211,7 +211,7 @@ export function useChat() {
           keys: keysStore.get(),
           mode: settings.mode,
           paid: settings.paid,
-          // Models switched off by the student, plus ones their key can't use.
+          // Models switched off by the user, plus ones their key can't use.
           disabled: [...settings.disabled, ...unavailableModels(catalog, checksStore.get())],
           order: completeOrder(settings.order, catalog),
           signal: controller.signal,
@@ -285,7 +285,7 @@ export function useChat() {
       }
     } finally {
       if (compareWith) {
-        // The conversation continues with the first answer that finished; the student can pick another.
+        // The conversation continues with the first answer that finished; the user can pick another.
         const chosen = finishOrder[0];
         update((r) => ({
           ...r,

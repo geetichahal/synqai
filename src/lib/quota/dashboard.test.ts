@@ -12,7 +12,7 @@ function trackerAt(t: number, tracker = new QuotaTracker({ now: () => t })) {
 }
 
 describe("buildBuckets", () => {
-  it("shows only free providers the student has a key for", () => {
+  it("shows only free providers the user has a key for", () => {
     const views = buildBuckets(CATALOG, { groq: "k", anthropic: "k" }, emptyState(), NOW);
     expect(views.map((v) => v.key)).toEqual([
       "groq/llama-3.3-70b-versatile",

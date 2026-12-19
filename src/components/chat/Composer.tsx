@@ -37,7 +37,7 @@ export function Composer({
   const { state, improve, reset } = useImprove();
   const improving = state.status === "working";
 
-  // Show the "unclear" hint only after the student pauses typing.
+  // Show the "unclear" hint only after the user pauses typing.
   useEffect(() => {
     const id = window.setTimeout(() => setHintFor(text), HINT_DELAY_MS);
     return () => window.clearTimeout(id);

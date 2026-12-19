@@ -23,8 +23,8 @@ describe("buildImproveMessages", () => {
       { role: "assistant" as const, content: "3NF removes transitive dependencies." },
     ];
     const [, user] = buildImproveMessages("explain this with an example", "specific", recent);
-    expect(user.content).toContain("Student: What is 2NF?");
-    expect(user.content).toContain("Tutor: 3NF removes transitive dependencies.");
+    expect(user.content).toContain("User: What is 2NF?");
+    expect(user.content).toContain("Assistant: 3NF removes transitive dependencies.");
     expect(user.content).not.toContain("old 1");
     expect(user.content).not.toContain("system prompt");
     expect(user.content).not.toContain("x".repeat(700));

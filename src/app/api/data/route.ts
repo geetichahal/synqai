@@ -1,5 +1,5 @@
 /**
- * GET: the signed-in student's account and their data ({ user: null } when signed out).
+ * GET: the signed-in user's account and their data ({ user: null } when signed out).
  *      Saved conversations are fetched one at a time (/api/data/chat:<id>);
  *      ?all=1 includes them all, for "Download my data".
  * DELETE: erase all their data (the account stays).

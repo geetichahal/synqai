@@ -471,7 +471,7 @@ function DeleteAccount() {
   );
 }
 
-/** A JSON file of everything in the account (keys included), for the student's own records. */
+/** A JSON file of everything in the account (keys included), for the user's own records. */
 /** Downloads everything in the account, every saved conversation included. */
 async function exportData(): Promise<boolean> {
   const res = await fetch("/api/data?all=1", { cache: "no-store" });

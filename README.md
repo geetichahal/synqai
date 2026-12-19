@@ -4,7 +4,7 @@
 
 **Live:** [synqai-nu.vercel.app](https://synqai-nu.vercel.app)
 
-SynqAI is a chat app for students who don't want to pay for AI. You add your own free API keys (Gemini, Groq, Cerebras, NVIDIA, Mistral, OpenRouter), and SynqAI uses them in turn. When one provider's free quota runs out, the conversation continues on the next one without losing context. Sign up with your email and your keys, chats and settings follow you to any device, encrypted at rest and visible only to you.
+SynqAI is a chat app for anyone who uses AI and doesn't want to pay for it. You add your own free API keys (Gemini, Groq, Cerebras, NVIDIA, Mistral, OpenRouter), and SynqAI uses them in turn. When one provider's free quota runs out, the conversation continues on the next one without losing context. Sign up with your email and your keys, chats and settings follow you to any device, encrypted at rest and visible only to you.
 
 ![The chat: Gemini hit its rate limit, Groq took over with the conversation intact, and the answer renders its formula](docs/images/chat.png)
 
@@ -19,7 +19,7 @@ SynqAI is a chat app for students who don't want to pay for AI. You add your own
 - **Memory across providers**: a running summary of long chats and notes about you, given to whichever model answers; view, edit or clear it all on the Memory page
 - **Compare mode**: send one question to 2 or 3 free models, see the answers side by side, and choose which one the chat continues with
 
-**Study tools**
+**Everyday tools**
 
 - **File uploads**: attach PDF, Word (.docx), text or CSV files and ask about them: summaries, explanations, quizzes, or what's in your data
 - **Voice typing**: press the mic and speak; your words appear in the message box to check before sending
@@ -48,13 +48,13 @@ SynqAI is a chat app for students who don't want to pay for AI. You add your own
 
 [docs/EVALUATION.md](docs/EVALUATION.md) measures whether SynqAI keeps its promises. `npm run eval` runs the real router, quota tracker, spending cap, memory and the rest against simulated providers that enforce their own limits (sometimes stricter than SynqAI expects), fail now and then, and count tokens their own way. Every run gives the same numbers. `npm run eval:live` adds a short check with a real Gemini key.
 
-- Over a heavy 1,450-question study day, one free key answers 68% of questions. SynqAI answers all of them, meeting 1 refused request where switching only after errors meets 1,187.
+- Over a heavy 1,450-question day, one free key answers 68% of questions. SynqAI answers all of them, meeting 1 refused request where switching only after errors meets 1,179.
 - Every answer got the conversation intact, including 200 streams that broke halfway.
 - The spending cap held in 500 random months with English, code, hex, Hindi and emoji prompts.
 - Memory sends 64% fewer tokens over a 40-turn chat.
 - Live: 5/5 questions answered correctly (each checked for the facts it must contain), with first words in about half a second, a rejected key switched cleanly to the next model, and a detail buried in 3 pages of notes was found.
 
-The evaluation also found two real problems, both fixed: the spending cap *could* be passed by a few cents with code, Hindi or emoji prompts (the worst case used a token estimate; it now uses a hard upper bound), and the leaderboard let small speed differences outweigh the student's votes.
+The evaluation also found two real problems, both fixed: the spending cap *could* be passed by a few cents with code, Hindi or emoji prompts (the worst case used a token estimate; it now uses a hard upper bound), and the leaderboard let small speed differences outweigh the user's votes.
 
 ## How it's built
 
@@ -74,7 +74,7 @@ The evaluation also found two real problems, both fixed: the spending cap *could
 src/
   app/            pages: (app)/ holds the signed-in pages (chat, setup, settings, dashboard, memory, leaderboard)
                   behind one shell; /login, /signup, /verify-email, /forgot-password, /reset-password, /privacy
-    api/          auth/ (Better Auth), data/ (each student's data), relay/ (to the AI providers)
+    api/          auth/ (Better Auth), data/ (each user's data), relay/ (to the AI providers)
   components/     UI, one folder per page
   lib/
     providers/    one adapter interface, three adapters, the free-model catalog, key checks
@@ -103,7 +103,7 @@ Three adapters cover all eight providers:
 
 All three share one streaming parser ([sse.ts](src/lib/providers/sse.ts)) that is tested against replies cut at every possible point, including in the middle of a character.
 
-**One contract for every provider.** [contract.test.ts](src/lib/providers/contract.test.ts) runs the same 12 checks on all eight adapters (96 in all), with replies in each API's real format: the full answer and token usage arrive however the stream is chunked (one byte at a time, or Hindi and emoji split mid-character); the key goes in a header, never the URL; and a wrong key, a rate limit (with its wait time), a server error, a too-long conversation, a dropped connection, garbage instead of JSON and the student pressing Stop each come out as the right kind of error. It found one real bug: Gemini's "input token count exceeds the maximum" wasn't recognised as a too-long conversation, so the router gave up instead of moving to a model with a bigger context window.
+**One contract for every provider.** [contract.test.ts](src/lib/providers/contract.test.ts) runs the same 12 checks on all eight adapters (96 in all), with replies in each API's real format: the full answer and token usage arrive however the stream is chunked (one byte at a time, or Hindi and emoji split mid-character); the key goes in a header, never the URL; and a wrong key, a rate limit (with its wait time), a server error, a too-long conversation, a dropped connection, garbage instead of JSON and the user pressing Stop each come out as the right kind of error. It found one real bug: Gemini's "input token count exceeds the maximum" wasn't recognised as a too-long conversation, so the router gave up instead of moving to a model with a bigger context window.
 
 ### Keeping up with free tiers
 
@@ -112,7 +112,7 @@ Free catalogs change constantly. While building this, NVIDIA retired Llama 3.3 7
 - **Test key** ([key-check.ts](src/lib/providers/key-check.ts)) checks a key and fetches the provider's live model list. Catalog models missing from that list are skipped automatically.
 - Where the model list is public (NVIDIA, OpenRouter), listing doesn't prove the key works, so SynqAI checks it another way: OpenRouter's `/key` endpoint (which uses none of the free daily requests) or a 1-token request to NVIDIA.
 - A live test sends a fake key to every real provider and expects "rejected" from each, which checks every endpoint address at once.
-- Students can edit every free limit in Settings.
+- Users can edit every free limit in Settings.
 
 ### Quota tracking
 
@@ -128,13 +128,13 @@ Limits apply per model on some providers (Groq, Gemini) and per account on other
 
 [src/lib/router/router.ts](src/lib/router/router.ts) runs in the browser and sends each chat turn to the best available model:
 
-1. Free models that are ready, in the student's order
+1. Free models that are ready, in the user's order
 2. Free models predicted to be used up (limits are estimates, so they are still worth a try)
-3. Paid models, only if enabled, only with the student's OK, and only if the **worst-case** cost of the reply fits under the monthly cap
+3. Paid models, only if enabled, only with the user's OK, and only if the **worst-case** cost of the reply fits under the monthly cap
 
 When a model fails, the router records why, tells the UI (and whether to clear a half-finished reply), and moves on; a rejected key skips that provider's other models too. Before each attempt the history is trimmed to fit that model's context window ([trim.ts](src/lib/router/trim.ts)). In *locked* mode the chosen model is used alone and its errors are shown, not hidden.
 
-**Choosing the order.** The *First* button next to Compare ([OrderPicker.tsx](src/components/chat/OrderPicker.tsx)) shows the student's usable models (a key, not switched off, paid ones only when the paid lane is on), numbered in the order above. Clicking a model makes it first ([`moveToFront`](src/lib/router/order.ts)); the arrows move one up or down. It edits the same saved order as Settings → Models, so it follows the student to other devices. Free models always stay ahead of paid ones whatever the order, and while a model is locked at the top the panel says the order isn't in use, with a *Switch to Auto* link.
+**Choosing the order.** The *First* button next to Compare ([OrderPicker.tsx](src/components/chat/OrderPicker.tsx)) shows the user's usable models (a key, not switched off, paid ones only when the paid lane is on), numbered in the order above. Clicking a model makes it first ([`moveToFront`](src/lib/router/order.ts)); the arrows move one up or down. It edits the same saved order as Settings → Models, so it follows the user to other devices. Free models always stay ahead of paid ones whatever the order, and while a model is locked at the top the panel says the order isn't in use, with a *Switch to Auto* link.
 
 **Knowing who's answering.** Each attempt adds one line to the system prompt naming the model and provider that is about to answer ([`withModelIdentity`](src/lib/router/router.ts)), so "which model are you?" gets a straight answer, also after a switch. Background jobs (memory summaries, the prompt improver) leave it out.
 
@@ -144,10 +144,10 @@ The worst case of a paid reply is its longest allowed answer plus the most token
 
 ### Budget alerts
 
-Budget alerts warn the student *before* the cap, using [src/lib/router/budget.ts](src/lib/router/budget.ts):
+Budget alerts warn the user *before* the cap, using [src/lib/router/budget.ts](src/lib/router/budget.ts):
 
 - **Chat banner.** Once this month's spend passes the warning level (80% by default; 50, 70 or 90% in Settings), a banner shows what's spent, what's left and the date the cap resets (the 1st, UTC). A second banner appears when the cap is effectively used up. Each can be dismissed, and stays dismissed until the next level or the next month.
-- **Before a paid reply.** The "use a paid model?" prompt says if this one reply could take the student past the warning level, or use up almost all of the cap.
+- **Before a paid reply.** The "use a paid model?" prompt says if this one reply could take the user past the warning level, or use up almost all of the cap.
 - **Settings and dashboard.** The spend bar changes colour at the warning level and marks where it is; the dashboard's spend tile shows "▲ 85% of cap" or "■ Cap reached".
 
 ### Memory across providers
@@ -155,9 +155,9 @@ Budget alerts warn the student *before* the cap, using [src/lib/router/budget.ts
 Switching passes the whole conversation to the next model, but free tiers limit **tokens per minute** (Groq's smaller models allow 6k), so resending a long chat on every question burns quota or gets a model skipped as "too large". [src/lib/memory/memory.ts](src/lib/memory/memory.ts) keeps two things, both in the browser:
 
 - **A summary of this chat.** When the older messages (everything except the last 6) pass about 2,500 tokens, one free request folds them into a running summary just before the next question. Every model then gets the summary plus the recent messages, whichever provider it's on. If no model can summarise right now, the chat simply sends the full history.
-- **Notes about the student**: lasting facts like course, exam dates or preferred explanation style. The summariser suggests them; the student can add their own. Anything that looks like a password, key or card number is never saved, even if a model suggests it.
+- **Notes about the user**: lasting facts like their job, projects, deadlines or preferred answer style. The summariser suggests them; the user can add their own. Anything that looks like a password, key or card number is never saved, even if a model suggests it.
 
-Both go into the one system message, so every provider reads them the same way. Each answer says what memory it used ("Memory: 3 notes · 8 earlier messages summarised"), and the `/memory` page lets the student view, edit, add, delete or clear everything, or switch memory off. Each saved chat keeps its own summary, so reopening an old chat brings its summary back; the notes are shared by all chats.
+Both go into the one system message, so every provider reads them the same way. Each answer says what memory it used ("Memory: 3 notes · 8 earlier messages summarised"), and the `/memory` page lets the user view, edit, add, delete or clear everything, or switch memory off. Each saved chat keeps its own summary, so reopening an old chat brings its summary back; the notes are shared by all chats.
 
 ### Chat history
 
@@ -176,7 +176,7 @@ Every conversation is saved as it happens, titled after its first question, and 
 
 ### Compare mode
 
-[src/lib/router/compare.ts](src/lib/router/compare.ts) sends one question to 2 or 3 models at once. Each model runs through the normal router, locked to that model, so quota counting, history trimming and error handling are the same as a normal reply, and one model failing (or resting) only affects its own column. Answers stream in side by side (tabs on a phone) with their time and token counts. The conversation continues with the first answer to finish, and **Continue with this one** switches to another, so the next question builds on the answer the student chose.
+[src/lib/router/compare.ts](src/lib/router/compare.ts) sends one question to 2 or 3 models at once. Each model runs through the normal router, locked to that model, so quota counting, history trimming and error handling are the same as a normal reply, and one model failing (or resting) only affects its own column. Answers stream in side by side (tabs on a phone) with their time and token counts. The conversation continues with the first answer to finish, and **Continue with this one** switches to another, so the next question builds on the answer the user chose.
 
 Only free models can be compared: two or three paid requests running at the same moment could all pass the cap check together, so compare mode leaves the paid lane out. Every compared question uses quota on each model, and the picker says so.
 
@@ -192,13 +192,13 @@ The 📎 button (or drag and drop, or paste) attaches up to 3 files per question
 
 ### Voice typing
 
-The mic button uses the browser's own speech recognition ([src/lib/client/use-voice.ts](src/lib/client/use-voice.ts)), in the browser's language. Words appear in the message box as the student speaks, after anything already typed, and nothing is sent until they press Send. It works in Chrome, Edge and Safari; where it isn't available (Firefox) the button doesn't show. The browser does the recognition with its maker's speech service (Google or Apple), which the privacy page says plainly. The `Permissions-Policy` header allows the microphone for this site only.
+The mic button uses the browser's own speech recognition ([src/lib/client/use-voice.ts](src/lib/client/use-voice.ts)), in the browser's language. Words appear in the message box as the user speaks, after anything already typed, and nothing is sent until they press Send. It works in Chrome, Edge and Safari; where it isn't available (Firefox) the button doesn't show. The browser does the recognition with its maker's speech service (Google or Apple), which the privacy page says plainly. The `Permissions-Policy` header allows the microphone for this site only.
 
 ### Prompt improver
 
-The ✨ button in the message box rewrites the draft in one of three styles: **more specific** (topic, level, exact question), **structured** (goal, context, what to cover, format) or **more detailed** (depth, a worked example, common mistakes, a self-check). The prompt in [src/lib/prompt/optimize.ts](src/lib/prompt/optimize.ts) tells the model to rewrite, never answer, to keep the student's language and intent, and to add a `[placeholder]` instead of inventing details. The rewrite is a suggestion: nothing is sent until the student chooses **Use this** (which puts it in the box to edit) or sends their own.
+The ✨ button in the message box rewrites the draft in one of three styles: **more specific** (topic, level, exact question), **structured** (goal, context, what to cover, format) or **more detailed** (depth, a worked example, common mistakes, a self-check). The prompt in [src/lib/prompt/optimize.ts](src/lib/prompt/optimize.ts) tells the model to rewrite, never answer, to keep the user's language and intent, and to add a `[placeholder]` instead of inventing details. The rewrite is a suggestion: nothing is sent until the user chooses **Use this** (which puts it in the box to edit) or sends their own.
 
-It costs one free request, never the paid lane. A cheap check with no AI (very short questions, a "this"/"it" with nothing before it, no clear ask) shows a hint after the student pauses typing; it never blocks sending.
+It costs one free request, never the paid lane. A cheap check with no AI (very short questions, a "this"/"it" with nothing before it, no clear ask) shows a hint after the user pauses typing; it never blocks sending.
 
 ### Quota dashboard
 
@@ -211,7 +211,7 @@ It costs one free request, never the paid lane. A cheap check with no AI (very s
 
 ### Model leaderboard
 
-Public leaderboards rank models on benchmarks; this one ranks them on the student's own chats. Every answer leaves a small record ([src/lib/leaderboard/leaderboard.ts](src/lib/leaderboard/leaderboard.ts)): which model, a rough topic guessed from the question's words (code, maths, writing or everyday), time to the first words, writing speed, and whether it failed. The question and answer text are never stored there.
+Public leaderboards rank models on benchmarks; this one ranks them on the user's own chats. Every answer leaves a small record ([src/lib/leaderboard/leaderboard.ts](src/lib/leaderboard/leaderboard.ts)): which model, a rough topic guessed from the question's words (code, maths, writing or everyday), time to the first words, writing speed, and whether it failed. The question and answer text are never stored there.
 
 The score (0–100) adds up three things:
 
@@ -221,7 +221,7 @@ The score (0–100) adds up three things:
 
 A model needs 3 answers before it gets a rank, and the page says "Close race" when the top two are less than 5 points apart. `/leaderboard` filters by topic and period, can rank by any single measure, shows the best model for each topic, and has **Try it first** to move a model to the front of Auto mode.
 
-### Accounts and each student's data
+### Accounts and each user's data
 
 Sign-up, log-in and sessions use **Better Auth** ([src/lib/server/auth.ts](src/lib/server/auth.ts)) on Postgres through **Drizzle** ([schema.ts](src/lib/server/db/schema.ts), migrations in [drizzle/](drizzle/)):
 
@@ -230,24 +230,24 @@ Sign-up, log-in and sessions use **Better Auth** ([src/lib/server/auth.ts](src/l
 - **Passwords** are stored only as salted scrypt hashes. Log-in (5 a minute), sign-up, reset and resend requests are rate-limited per address, with the counts in the database so they hold across serverless instances. On Vercel the address comes from a header the platform sets, which a client can't fake.
 - **Sessions** are database rows behind an HTTP-only, secure cookie, for 7 days ("keep me logged in") or until the browser closes.
 
-**Each student's data** is one row per kind (the chat list, keys, settings, quota, memory, leaderboard…) plus one row per saved chat, in a `user_data` table, through [/api/data](src/app/api/data/route.ts) ([user-data.ts](src/lib/server/user-data.ts)):
+**Each user's data** is one row per kind (the chat list, keys, settings, quota, memory, leaderboard…) plus one row per saved chat, in a `user_data` table, through [/api/data](src/app/api/data/route.ts) ([user-data.ts](src/lib/server/user-data.ts)):
 
-- **Isolation.** The user id always comes from the session, never from the request, and every query is filtered by it, so no request can reach another student's rows. Only the known data names are accepted, bodies must be JSON under 4 MB, and changes must come from SynqAI's own pages (the `Origin` is checked).
+- **Isolation.** The user id always comes from the session, never from the request, and every query is filtered by it, so no request can reach another user's rows. Only the known data names are accepted, bodies must be JSON under 4 MB, and changes must come from SynqAI's own pages (the `Origin` is checked).
 - **Encrypted at rest.** Every value is encrypted with AES-256-GCM using `DATA_ENCRYPTION_KEY`, which is kept out of the database. The user id and data name are bound in as associated data, so a row copied into another account can't be decrypted there.
 - **In the browser** ([account.ts](src/lib/client/account.ts)), the stores keep working as before on an in-memory copy loaded at start-up. Each change is saved a moment later (one request per kind of data), retried with backoff when offline, sent on the way out if the tab closes, and shared with other open tabs. The sidebar shows "All changes saved", "Saving…" or "Offline". Data saved in the browser by the earlier, account-free version is moved into the account at first sign-in.
 - **Settings** can change your name or password, log out, download everything as JSON (every chat included), delete all chats, erase all data, or delete the account (password required).
 
 **How it's tested.**
 
-- **[accounts.test.ts](src/lib/server/accounts.test.ts): 16 integration tests** on the real routes and a real Postgres (PGlite, in memory). They cover sign-up, log-in being refused until the email is confirmed, short passwords, bad emails and wrong passwords, no plain password stored, log-out, a reset link that works once and logs out other devices, the same answer for unknown emails, the log-in rate limit, two students' data kept apart, encryption at rest (with a copied row refused), cross-site and signed-out writes refused, erasing data and deleting the account, the relay refusing signed-out visitors, and saved chats: kept out of the start-up load, readable only by their owner, bad names refused, and the 500-chat limit.
+- **[accounts.test.ts](src/lib/server/accounts.test.ts): 16 integration tests** on the real routes and a real Postgres (PGlite, in memory). They cover sign-up, log-in being refused until the email is confirmed, short passwords, bad emails and wrong passwords, no plain password stored, log-out, a reset link that works once and logs out other devices, the same answer for unknown emails, the log-in rate limit, two users' data kept apart, encryption at rest (with a copied row refused), cross-site and signed-out writes refused, erasing data and deleting the account, the relay refusing signed-out visitors, and saved chats: kept out of the start-up load, readable only by their owner, bad names refused, and the 500-chat limit.
 - **[e2e/](e2e/): 51 browser checks** in Chrome against a production build, following the real confirmation and reset emails:
-  - [accounts.e2e.mjs](e2e/accounts.e2e.mjs) (18): sign-up and confirmation, old browser data moved into the account, a chat saved and still there after a reload and on a second device, a second student seeing none of it, log-out, being returned to the page you wanted, and the phone layout and menu.
+  - [accounts.e2e.mjs](e2e/accounts.e2e.mjs) (18): sign-up and confirmation, old browser data moved into the account, a chat saved and still there after a reload and on a second device, a second user seeing none of it, log-out, being returned to the page you wanted, and the phone layout and menu.
   - [password.e2e.mjs](e2e/password.e2e.mjs) (13): the forgot-password flow, mismatched passwords, a used link refused, other devices logged out, the old password refused and the new one keeping the data, changing the password in Settings, and deleting the account.
   - [history.e2e.mjs](e2e/history.e2e.mjs) (20): chats saved, listed and reopened (also after a reload), chats kept out of the start-up load, renaming, pinning, searching, the same chats on a second device, switching blocked while an answer is being written, an answer landing in the chat it was asked in, deleting (from the account too), and the phone menu.
 - **On the live site (19 December 2026).** The same checks were run against the deployed site at [synqai-nu.vercel.app](https://synqai-nu.vercel.app), with its Neon database and real Gmail delivery, using two throwaway accounts that were deleted afterwards. **All 29 passed:**
-  - *Signing in:* the emailed confirmation link signs the student in; the session cookie is `HttpOnly`, `Secure` and `SameSite=Lax`; a second device logs in with email and password and sees the same saved data; logging out on one device leaves the other signed in.
+  - *Signing in:* the emailed confirmation link signs the user in; the session cookie is `HttpOnly`, `Secure` and `SameSite=Lax`; a second device logs in with email and password and sees the same saved data; logging out on one device leaves the other signed in.
   - *Saving data:* a value saved to the account reads back from the database; malformed JSON is refused (400) and anything over 4 MB is refused (413).
-  - *Two students:* each one sees only their own values under the same data name, a new account starts empty, and one student erasing everything leaves the other's data untouched.
+  - *Two users:* each one sees only their own values under the same data name, a new account starts empty, and one user erasing everything leaves the other's data untouched.
   - *Relay:* a signed-in request reaches the provider (a fake Groq key came back as Groq's own "Invalid API Key").
   - *Pages:* all six app pages open while signed in, with no browser errors.
   - *Deleting:* both accounts were deleted with their passwords and could not log in afterwards.
@@ -266,7 +266,7 @@ Sign-up, log-in and sessions use **Better Auth** ([src/lib/server/auth.ts](src/l
 
 ### Privacy: the relay
 
-The router runs **in the browser**. Some providers block direct browser calls (CORS), so requests go through [/api/relay](src/app/api/relay/[provider]/[...path]/route.ts), which forwards them unchanged and streams the reply back. The relay only works for signed-in students, stores and logs nothing, forwards only the headers the provider needs (never cookies), and only allows the eight provider APIs and their chat and model-list endpoints, so it can't be used as an open proxy. `/privacy` lists everything that is stored and how it's protected.
+The router runs **in the browser**. Some providers block direct browser calls (CORS), so requests go through [/api/relay](src/app/api/relay/[provider]/[...path]/route.ts), which forwards them unchanged and streams the reply back. The relay only works for signed-in users, stores and logs nothing, forwards only the headers the provider needs (never cookies), and only allows the eight provider APIs and their chat and model-list endpoints, so it can't be used as an open proxy. `/privacy` lists everything that is stored and how it's protected.
 
 Every page has a **Content Security Policy** whose `connect-src 'self'` lets the page send data only back to SynqAI, so even injected script couldn't post keys to another server. It also blocks framing, MIME sniffing and referrers, and allows the microphone for this site only.
 
@@ -318,7 +318,7 @@ There is nothing to run by hand: `npm run build` runs [scripts/migrate.mjs](scri
 
 ### 2. Email sender
 
-The confirmation and password-reset emails go out through any SMTP service. The simplest is a Gmail account kept just for the app (every student sees this address as the sender):
+The confirmation and password-reset emails go out through any SMTP service. The simplest is a Gmail account kept just for the app (every user sees this address as the sender):
 
 1. Turn on **2-Step Verification** for that Google account.
 2. Create an app password at [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords). Google shows 16 letters in groups of four; use them **without the spaces**.
@@ -333,7 +333,7 @@ Run this twice in a terminal and keep the two results private:
 openssl rand -base64 32
 ```
 
-The first is `BETTER_AUTH_SECRET` (signs sessions), the second `DATA_ENCRYPTION_KEY` (encrypts each student's saved data). Never change `DATA_ENCRYPTION_KEY` after launch, or saved data can no longer be read.
+The first is `BETTER_AUTH_SECRET` (signs sessions), the second `DATA_ENCRYPTION_KEY` (encrypts each user's saved data). Never change `DATA_ENCRYPTION_KEY` after launch, or saved data can no longer be read.
 
 ### 4. Environment variables
 
@@ -385,4 +385,4 @@ Vercel → **Logs** shows every failure, and email failures are written as `[ema
 
 Added along the way: compare mode, the prompt improver, memory across providers, budget alerts, the model leaderboard, file uploads and voice typing.
 
-Then a production pass: an audit (a content security policy, a patched KaTeX, the relay limited to signed-in students), email accounts with a Postgres database and encrypted per-student data, a provider contract test across all eight adapters, a graded live evaluation, and a redesign around one neutral visual system.
+Then a production pass: an audit (a content security policy, a patched KaTeX, the relay limited to signed-in users), email accounts with a Postgres database and encrypted per-user data, a provider contract test across all eight adapters, a graded live evaluation, and a redesign around one neutral visual system.

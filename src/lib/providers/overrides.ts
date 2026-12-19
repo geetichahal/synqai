@@ -1,5 +1,5 @@
 /**
- * Student edits on top of the catalog: their own limits (free tiers change
+ * User edits on top of the catalog: their own limits (free tiers change
  * often), and which models their key can't use (from the live model list).
  */
 import type { KeyCheck } from "./key-check";

@@ -100,7 +100,7 @@ describe("files in the conversation", () => {
     const memory = { ...EMPTY_MEMORY, summary: { text: "Talked about BCNF.", coveredUntil: "2", messages: 2, updatedAt: 0 } };
     const { messages } = buildConversation("Base.", history, memory);
     expect(messages).toHaveLength(2);
-    expect(messages[0].content).toContain("Files the student shared earlier");
+    expect(messages[0].content).toContain("Files the user shared earlier");
     expect(messages[0].content).toContain("every determinant is a candidate key");
     expect(messages[1].content).toBe("And 3NF?");
   });

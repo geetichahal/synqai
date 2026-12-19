@@ -127,7 +127,7 @@ describe.each(ALL)("%s adapter contract", (id) => {
     expect(err.kind).toBe("network");
   });
 
-  it("lets the student's Stop through as an abort, not a provider failure", async () => {
+  it("lets the user's Stop through as an abort, not a provider failure", async () => {
     const controller = new AbortController();
     controller.abort();
     const fetchFn = fakeFetch(() => Promise.reject(new DOMException("The operation was aborted.", "AbortError")));

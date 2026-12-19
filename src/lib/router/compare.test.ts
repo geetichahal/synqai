@@ -116,7 +116,7 @@ describe("compare", () => {
     expect((await run([GEMINI, LLAMA, GPT_OSS, GEMINI])).error).toBeInstanceOf(Error);
   });
 
-  it("stops every model when the student presses Stop", async () => {
+  it("stops every model when the user presses Stop", async () => {
     const controller = new AbortController();
     const slow: Script = async function* (req) {
       for (let i = 0; i < 50; i++) {

@@ -3,8 +3,8 @@
  *
  * user, session, account, verification and rateLimit are Better Auth's tables
  * (field names follow @better-auth/core's table definitions). user_data is
- * SynqAI's own: one row per student per kind of data (chat, settings, quota…),
- * always looked up by user id, so one student can never load another's rows.
+ * SynqAI's own: one row per user per kind of data (chat, settings, quota…),
+ * always looked up by user id, so one user can never load another's rows.
  */
 import { bigint, boolean, index, integer, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
 
@@ -86,7 +86,7 @@ export const rateLimit = pgTable("rate_limit", {
 });
 
 /**
- * Each student's app data, one row per store ("chat", "settings", "keys"…).
+ * Each user's app data, one row per store ("chat", "settings", "keys"…).
  * value is the store's JSON; for "keys" it is encrypted first (lib/server/user-data.ts).
  */
 export const userData = pgTable(

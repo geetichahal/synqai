@@ -118,7 +118,7 @@ describe.skipIf(!process.env.GEMINI_API_KEY)("live: key check with a real Gemini
   });
 });
 
-// The prompt improver must rewrite, not answer, and keep the student's intent.
+// The prompt improver must rewrite, not answer, and keep the user's intent.
 describe.skipIf(!process.env.GEMINI_API_KEY)("live: prompt improver", () => {
   for (const style of ["specific", "structured", "detailed"] as const) {
     it(`rewrites a vague draft (${style})`, { timeout: 30_000 }, async () => {

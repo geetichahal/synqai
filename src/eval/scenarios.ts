@@ -15,7 +15,7 @@ import { NoModelAvailableError, route, type ModelRef } from "../lib/router/route
 import { estimateMessages, estimateTokens } from "../lib/router/tokens";
 import { Clock, filler, rng, TOKENIZERS, World, type Rng } from "./sim";
 
-const SYSTEM = "You are SynqAI, a helpful study assistant for students.";
+const SYSTEM = "You are SynqAI, a helpful AI assistant.";
 const MINUTE = 60_000;
 const FREE_KEYS: ProviderId[] = ["gemini", "groq", "cerebras", "nvidia", "mistral", "openrouter"];
 const keysFor = (ids: ProviderId[]) => Object.fromEntries(ids.map((id) => [id, "sim-key"]));
@@ -29,7 +29,7 @@ const quantile = (xs: number[], q: number) => {
 };
 
 // =====================================================================
-// 1. Quota exhaustion: a day of studying, and an exam-eve burst
+// 1. Quota exhaustion: a busy day, and a last-minute burst before a deadline
 // =====================================================================
 
 interface Question {
@@ -68,12 +68,12 @@ function workload(opts: { hours: number; thinkSec: [number, number]; docChance: 
 
 export const WORKLOADS: Workload[] = [
   {
-    name: "Study day",
+    name: "Busy day",
     about: "14 hours, a question every 15–55 s (≈ 1,450 questions), conversations of 3–12 turns, 10% opening with pasted notes (2–6k tokens)",
     make: workload({ hours: 14, thinkSec: [15, 55], docChance: 0.1, docChars: [8_000, 24_000] }),
   },
   {
-    name: "Exam-eve burst",
+    name: "Deadline burst",
     about: "45 minutes, a question every 3–10 s (≈ 410 questions), 60% of conversations opening with a long chapter (10–20k tokens), to test per-minute limits",
     make: workload({ hours: 0.75, thinkSec: [3, 10], docChance: 0.6, docChars: [40_000, 80_000] }),
   },
@@ -88,7 +88,7 @@ export interface Policy {
 }
 
 export const POLICIES: Policy[] = [
-  { name: "One free provider", about: "Only a Gemini key, no switching (what a student does today)", keys: ["gemini"], remembers: true },
+  { name: "One free provider", about: "Only a Gemini key, no switching (what most people do today)", keys: ["gemini"], remembers: true },
   { name: "Retry on error", about: "All six free keys, switches only after a provider refuses (no quota tracking)", keys: FREE_KEYS, remembers: false },
   { name: "SynqAI", about: "All six free keys, predicts limits and switches before hitting them", keys: FREE_KEYS, remembers: true },
 ];
@@ -473,7 +473,7 @@ export function runBudget(): BudgetCheck[] {
     const level = alertToShow(b, seen, now, true);
     if (level) {
       shown.push({ day, level, share: spent / cap });
-      seen = closeAlert(seen, level, now); // the student closes it
+      seen = closeAlert(seen, level, now); // the user closes it
     }
   }
   const nextMonth = Date.UTC(2027, 0, 2);
@@ -486,7 +486,7 @@ export function runBudget(): BudgetCheck[] {
 }
 
 // =====================================================================
-// 8. Leaderboard: does it find the student's real favourite?
+// 8. Leaderboard: does it find the user's real favourite?
 // =====================================================================
 
 export interface LeaderboardResult {
@@ -498,8 +498,8 @@ export interface LeaderboardResult {
 }
 
 /**
- * Three models with different "true" quality (chance the student likes an
- * answer: 75%, 62%, 50%) and speeds. The student rates 40% of answers. How
+ * Three models with different "true" quality (chance the user likes an
+ * answer: 75%, 62%, 50%) and speeds. The user rates 40% of answers. How
  * often is the truly best model ranked first?
  */
 export function runLeaderboard(answersPerModel: number, trials: number, seed: number): LeaderboardResult {

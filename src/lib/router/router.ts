@@ -3,9 +3,9 @@
  * to the next one when a model fails.
  *
  * Order of preference:
- *   1. free models that are ready (or low)          — in the student's order
+ *   1. free models that are ready (or low)          — in the user's order
  *   2. free models our counting says are used up    — limits are estimates, so try anyway
- *   3. paid models, if enabled, under the monthly cap, after the student says yes
+ *   3. paid models, if enabled, under the monthly cap, after the user says yes
  *
  * Models that are cooling down, have a rejected key, or can't fit the request
  * are skipped. In "locked" mode only the chosen model is used, and its errors
@@ -47,9 +47,9 @@ export interface PaidSettings {
 export interface RouteOptions {
   keys: Partial<Record<ProviderId, string>>;
   mode?: RouteMode;
-  /** The student's preferred order; defaults to catalog order. */
+  /** The user's preferred order; defaults to catalog order. */
   order?: ModelRef[];
-  /** Models the student switched off, as "provider/model". */
+  /** Models the user switched off, as "provider/model". */
   disabled?: string[];
   paid?: PaidSettings;
   maxOutputTokens?: number;
@@ -89,7 +89,7 @@ export interface RouterDeps {
   spend: SpendTracker;
   catalog?: ProviderConfig[];
   createAdapter?: (id: ProviderId) => ProviderAdapter;
-  /** Asks the student whether to use a paid model for this reply. */
+  /** Asks the user whether to use a paid model for this reply. */
   confirmPaid?: (offer: PaidOffer) => Promise<boolean>;
 }
 
@@ -123,7 +123,7 @@ export class NoModelAvailableError extends Error {
 }
 
 export const DEFAULT_MAX_OUTPUT_TOKENS = 2048;
-/** Reply length assumed for the "likely cost" shown to the student. */
+/** Reply length assumed for the "likely cost" shown to the user. */
 const TYPICAL_OUTPUT_TOKENS = 500;
 const USABLE: Availability[] = ["ready", "low"];
 
@@ -243,7 +243,7 @@ export async function* route(
       }
     } catch (e) {
       if (isAbortError(e)) {
-        // The student pressed Stop. The provider still counted the request.
+        // The user pressed Stop. The provider still counted the request.
         tracker.recordSuccess(p.provider, p.model, { inputTokens: p.inputEstimate, outputTokens: estimateTokens(text) });
         throw e;
       }

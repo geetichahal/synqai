@@ -13,7 +13,7 @@ import {
   type MemoryState,
 } from "./memory";
 
-/** A chat of `n` messages, alternating student/tutor, each about `words` words. */
+/** A chat of `n` messages, alternating user/assistant, each about `words` words. */
 function chat(n: number, words = 300) {
   return Array.from({ length: n }, (_, i) => ({
     id: `m${i}`,
@@ -30,7 +30,7 @@ describe("messagesToFold", () => {
     expect(messagesToFold(chat(KEEP_RECENT + 2, 50), EMPTY_MEMORY)).toBeNull();
   });
 
-  it("folds older messages once they are big, keeping the last few in full from a student message", () => {
+  it("folds older messages once they are big, keeping the last few in full from a user message", () => {
     const history = chat(14);
     const fold = messagesToFold(history, EMPTY_MEMORY)!;
     expect(fold.map((m) => m.id)).toEqual(history.slice(0, 8).map((m) => m.id));
@@ -88,8 +88,8 @@ describe("summary request and reply", () => {
     expect(system.content).toContain("Never include passwords");
     expect(user.content).toContain("<summary>\nOld summary.\n</summary>");
     expect(user.content).toContain("- Exam on Friday");
-    expect(user.content).toContain("Student: message 0");
-    expect(user.content).toContain("Tutor: message 1");
+    expect(user.content).toContain("User: message 0");
+    expect(user.content).toContain("Assistant: message 1");
   });
 
   it("reads JSON even inside code fences or with extra text", () => {
@@ -120,7 +120,7 @@ describe("mergeNotes", () => {
     expect(notes.map((x) => x.text)).toEqual(["Likes diagrams"]);
   });
 
-  it("keeps at most MAX_NOTES, dropping the oldest automatic ones before the student's own", () => {
+  it("keeps at most MAX_NOTES, dropping the oldest automatic ones before the user's own", () => {
     const start = [note("mine", "user"), ...Array.from({ length: MAX_NOTES - 1 }, (_, i) => note(`auto ${i}`, "auto"))];
     const notes = mergeNotes(start, ["newest fact"], 0, newId);
     expect(notes).toHaveLength(MAX_NOTES);

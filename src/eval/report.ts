@@ -68,16 +68,16 @@ Does SynqAI do what it says? This report measures it. Run it yourself with \`npm
 
 | Claim | Result |
 | --- | --- |
-| Free quota running out doesn't stop the student | SynqAI answered **${p(answeredTotal, allSynq.reduce((s, x) => s + x.questions, 0))}** of ${n(allSynq.reduce((s, x) => s + x.questions, 0))} questions across all simulations; one free provider alone answered ${p(one.answered, one.questions, 0)} of a study day |
+| Free quota running out doesn't stop the user | SynqAI answered **${p(answeredTotal, allSynq.reduce((s, x) => s + x.questions, 0))}** of ${n(allSynq.reduce((s, x) => s + x.questions, 0))} questions across all simulations; one free provider alone answered ${p(one.answered, one.questions, 0)} of a study day |
 | It switches *before* hitting limits, not after | ${n(synq.refused)} refused request${synq.refused === 1 ? "" : "s"} in a ${n(synq.questions)}-question day, against ${n(retry.refused)} for a simple retry-on-error switcher |
 | The conversation survives every switch | ${p(contextFull, answeredTotal)} of answers got the whole conversation (or its newest part, with a notice); ${r.mid.sameConversation}/${r.mid.trials} mid-answer breaks resumed with the same conversation |
 | The spending cap is never exceeded | **${capOver} times over the cap** in ${n(capTrials)} random months (${n(capReplies)} paid replies), including code, Hindi and emoji prompts |
 | Memory saves free quota | ${p(memSaved, 1, 0)} fewer tokens over a 40-turn chat; requests too big for the smallest free models: ${r.memory.withoutOver6k} → ${r.memory.withOver6k} |
 | One model failing in compare mode doesn't affect the others | ${r.compare.isolated}/${r.compare.roundsWithFailure} rounds with a failure |
 | Budget alerts fire at the right time | ${r.budget.filter((b) => b.ok).length}/${r.budget.length} checks |
-| The leaderboard finds the student's favourite model | ${p(lb20.bestFirst, lb20.trials, 0)} of the time after 20 answers per model (best possible from the same votes: ${p(lb20.votesOnlyFirst, lb20.trials, 0)}; guessing: 33%) |
+| The leaderboard finds the user's favourite model | ${p(lb20.bestFirst, lb20.trials, 0)} of the time after 20 answers per model (best possible from the same votes: ${p(lb20.votesOnlyFirst, lb20.trials, 0)}; guessing: 33%) |
 
-**Two problems found and fixed by this evaluation:** the spending cap could be passed by a few cents with code, Hindi or emoji prompts ([§3](#3-the-spending-cap)), and the leaderboard let small speed differences outweigh the student's votes ([§8](#8-leaderboard)).`);
+**Two problems found and fixed by this evaluation:** the spending cap could be passed by a few cents with code, Hindi or emoji prompts ([§3](#3-the-spending-cap)), and the leaderboard let small speed differences outweigh the user's votes ([§8](#8-leaderboard)).`);
 
   // ---------- 1 ----------
   out.push(`## 1. Running out of free quota
@@ -90,7 +90,7 @@ Two workloads:
 
 ${r.workloads.map((w) => `- **${w.name}**: ${w.about}.`).join("\n")}
 
-Each runs twice: with providers enforcing exactly the limits in SynqAI's catalog, and with providers **25% stricter** than SynqAI thinks. A student who finds no model waits up to 2 minutes for one, then gives up on that question.`);
+Each runs twice: with providers enforcing exactly the limits in SynqAI's catalog, and with providers **25% stricter** than SynqAI thinks. A user who finds no model waits up to 2 minutes for one, then gives up on that question.`);
   for (const w of r.workloads) {
     out.push(`### ${w.name}
 
@@ -110,7 +110,7 @@ ${table(
   ["---", "---", "---:", "---:", "---:", "---:", "---:"],
 )}`);
   }
-  out.push(`**What it shows.** One free key runs out: Gemini's ${n(1000)} requests a day cover about two-thirds of a heavy study day, and every server error is a failed question because there is nothing to switch to. Switching after errors answers everything, but each question then costs ${f(retry.attemptsPerAnswer)} requests on average (${f(retryStrict.attemptsPerAnswer)} when limits are stricter), and every refused request is a delay the student sees and a strike against the key. SynqAI counts what it has used and moves on *before* a model runs out, so it answers everything at ${f(synq.attemptsPerAnswer)} attempts per answer. The extra attempts that remain are server errors and broken streams, which no prediction can avoid. When providers are 25% stricter than expected, SynqAI's estimates are wrong, yet it still only met ${n(synqStrict.refused)} refusals: after the first refusal a model rests for as long as the provider asks.
+  out.push(`**What it shows.** One free key runs out: Gemini's ${n(1000)} requests a day cover about two-thirds of a heavy day of use, and every server error is a failed question because there is nothing to switch to. Switching after errors answers everything, but each question then costs ${f(retry.attemptsPerAnswer)} requests on average (${f(retryStrict.attemptsPerAnswer)} when limits are stricter), and every refused request is a delay the user sees and a strike against the key. SynqAI counts what it has used and moves on *before* a model runs out, so it answers everything at ${f(synq.attemptsPerAnswer)} attempts per answer. The extra attempts that remain are server errors and broken streams, which no prediction can avoid. When providers are 25% stricter than expected, SynqAI's estimates are wrong, yet it still only met ${n(synqStrict.refused)} refusals: after the first refusal a model rests for as long as the provider asks.
 
 The burst tells a different story. Gemini's per-minute allowance is generous, so even ${n(bOne.questions)} questions in 45 minutes with long chapters rarely hit it: one key alone answers ${p(bOne.answered, bOne.questions, 0)} (the rest are server errors with nothing to switch to), and both switchers answer everything. With stricter limits SynqAI met slightly *more* refusals (${bSynq.refused} against ${bRetry.refused}): after a server error it rests Gemini for a while and uses other models, some of whose real per-minute limits were tighter than its estimates, while the retry-only switcher goes straight back to Gemini. Either way it's under 3% of questions, and nothing was lost. **What runs out on a free tier is the daily allowance, and that's where tracking quota matters.**`);
 
@@ -133,7 +133,7 @@ For every answer in §1, the evaluation compared what the answering model actual
   // ---------- 3 ----------
   out.push(`## 3. The spending cap
 
-The paid lane promises never to go over the student's monthly cap. Each trial picks a random cap between $0.05 and $3 and sends paid requests (prompts of 200 to 60,000 characters, reply limits of 512 to 8,192 tokens, 40% of replies as long as allowed) until the router refuses. The providers count tokens with their own tokenizer, which differs from SynqAI's estimate in different ways for different text:
+The paid lane promises never to go over the user's monthly cap. Each trial picks a random cap between $0.05 and $3 and sends paid requests (prompts of 200 to 60,000 characters, reply limits of 512 to 8,192 tokens, 40% of replies as long as allowed) until the router refuses. The providers count tokens with their own tokenizer, which differs from SynqAI's estimate in different ways for different text:
 
 ${table(
   ["Prompt text", "Trials", "Paid replies", "Months over the cap", "Worst overshoot", "Share of the cap usable"],
@@ -186,14 +186,14 @@ Files are capped at about 15k tokens so most free models can still answer; the o
   // ---------- 7 ----------
   out.push(`## 7. Budget alerts
 
-A month of paid spending ($0.09 a day towards a $2 cap), with the student closing each alert:
+A month of paid spending ($0.09 a day towards a $2 cap), with the user closing each alert:
 
 ${r.budget.map((b) => `- ${b.ok ? "✔" : "✘"} ${b.label}`).join("\n")}`);
 
   // ---------- 8 ----------
   out.push(`## 8. Leaderboard
 
-Three models the student likes 75%, 62% and 50% of the time, where the best one is also the slowest to start (0.9 s against 0.5 s and 0.4 s). The student rates 40% of answers. How often is the best model ranked first?
+Three models the user likes 75%, 62% and 50% of the time, where the best one is also the slowest to start (0.9 s against 0.5 s and 0.4 s). The user rates 40% of answers. How often is the best model ranked first?
 
 ${table(
   ["Answers per model", "SynqAI's leaderboard", "Ranking by votes alone (ceiling)", "Guessing"],
@@ -213,7 +213,7 @@ Run on ${L.date} with a real Gemini key (\`npm run eval:live\`), model \`${L.mod
 
 | Check | Result |
 | --- | --- |
-| Study questions answered | ${okQ.length}/${L.questions.length}, first words after ${n(median(okQ.map((x) => x.firstTokenMs)))} ms, full answer after ${n(median(okQ.map((x) => x.totalMs)))} ms (medians) |
+| Questions answered | ${okQ.length}/${L.questions.length}, first words after ${n(median(okQ.map((x) => x.firstTokenMs)))} ms, full answer after ${n(median(okQ.map((x) => x.totalMs)))} ms (medians) |
 | A rejected key: switches to the next model and answers | ${L.switchAfterBadKey.ok ? "✔" : "✘"} (${L.switchAfterBadKey.reason}) |
 | Answers from an attached file (a detail buried in 3 pages of notes) | ${L.fileAnswer.ok ? "✔" : "✘"} "${L.fileAnswer.answer.replace(/\s+/g, " ").slice(0, 120)}" |
 | Memory: summary and facts from a chat, without the password in it | ${L.summary.ok ? "✔" : "✘"} (${L.summary.facts} facts) |
@@ -223,7 +223,7 @@ Run on ${L.date} with a real Gemini key (\`npm run eval:live\`), model \`${L.mod
   // ---------- limits ----------
   out.push(`## What this doesn't show
 
-- **Answer quality.** Which model gives the best answers is the student's call; that's what the leaderboard is for. This evaluation checks that SynqAI gets the question to *a* working model with the conversation intact, not how good the answer is.
+- **Answer quality.** Which model gives the best answers is the user's call; that's what the leaderboard is for. This evaluation checks that SynqAI gets the question to *a* working model with the conversation intact, not how good the answer is.
 - **Real providers' limits.** The simulated providers enforce the catalog's published limits, and the "25% stricter" runs show what happens when those are wrong. Real providers also change limits, count differently and have bad days.
 - **Voice typing.** It depends on the browser's speech service and a microphone, so it was tested in a browser with a stand-in recogniser (words appear, stopping works, errors are explained), not with real speech.
 - **Tokenizers.** The cap's guarantee rests on one assumption: paid providers' tokenizers never make a token smaller than one byte, which holds for the byte-level tokenizers they use today.`);

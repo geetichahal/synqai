@@ -1,6 +1,6 @@
 "use client";
 /**
- * Model leaderboard: which models work best for this student, from their
+ * Model leaderboard: which models work best for this user, from their
  * own answers, votes and compare picks. Everything is read from this browser.
  */
 import Link from "next/link";

@@ -1,7 +1,7 @@
 /**
  * Integration tests: the real auth and data routes on a real (in-memory) Postgres.
  * Covers sign-up, email verification, log-in, log-out, password reset, account
- * deletion, encryption at rest, and that one student can never reach another's data.
+ * deletion, encryption at rest, and that one user can never reach another's data.
  */
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -188,8 +188,8 @@ describe("accounts", () => {
   });
 });
 
-describe("each student's data", () => {
-  it("is saved, read back, and kept apart from other students", async () => {
+describe("each user's data", () => {
+  it("is saved, read back, and kept apart from other users", async () => {
     const a = await verifiedUser("a@example.com", "10.1.0.1");
     const b = await verifiedUser("b@example.com", "10.1.0.2");
     expect((await a.put("chat", [{ id: "1", role: "user", content: "osmosis notes" }])).status).toBe(204);
@@ -307,7 +307,7 @@ describe("saved conversations (chat history)", () => {
 });
 
 describe("the AI relay", () => {
-  it("is only for signed-in students, and only for allowed provider addresses", async () => {
+  it("is only for signed-in users, and only for allowed provider addresses", async () => {
     const out = client("10.2.0.1");
     expect((await out.relay("groq", ["chat", "completions"])).status).toBe(401);
     const a = await verifiedUser("relay@example.com", "10.2.0.2");

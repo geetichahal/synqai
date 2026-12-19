@@ -23,7 +23,7 @@ export function SetupView() {
       <div className="animate-rise">
         <h1 className="text-2xl font-semibold tracking-tight">API keys</h1>
         <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted">
-          Each provider gives students a free allowance. Add one key to start; add more and SynqAI can keep going when one runs out.
+          Each provider gives a free allowance to anyone with an account. Add one key to start; add more and SynqAI can keep going when one runs out.
           Your keys are saved to your account, encrypted, and only sent to the provider they belong to.
         </p>
 

@@ -56,7 +56,7 @@ export interface BucketView {
 }
 
 /**
- * One card per free allowance the student can use (they have a key for it).
+ * One card per free allowance the user can use (they have a key for it).
  * Provider-wide limits become a single card; per-model limits one card each.
  * `skip` holds "provider/model" ids that are switched off or not on their key.
  */

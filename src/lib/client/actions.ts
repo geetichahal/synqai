@@ -42,13 +42,13 @@ export async function testKey(provider: ProviderId): Promise<KeyCheck | undefine
   return result;
 }
 
-/** The catalog with the student's limit edits applied. */
+/** The catalog with the user's limit edits applied. */
 export function useCatalog(): ProviderConfig[] {
   const limits = useStore(limitsStore);
   return useMemo(() => applyLimitOverrides(CATALOG, limits), [limits]);
 }
 
-/** Catalog models the student's keys can't use (from live model lists). */
+/** Catalog models the user's keys can't use (from live model lists). */
 export function useUnavailable(catalog: ProviderConfig[]): Set<string> {
   const checks = useStore(checksStore);
   return useMemo(() => new Set(unavailableModels(catalog, checks)), [catalog, checks]);

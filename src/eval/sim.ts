@@ -193,7 +193,7 @@ export class World {
   };
 }
 
-/** A student-ish message of about `chars` characters. */
+/** A typical question of about `chars` characters. */
 export function filler(random: Rng, chars: number, prefix = ""): string {
   const words = ["the", "normal", "form", "key", "table", "query", "index", "join", "relation", "attribute", "example", "why", "does", "explain", "step", "proof", "graph", "tree", "node", "value"];
   let s = prefix;

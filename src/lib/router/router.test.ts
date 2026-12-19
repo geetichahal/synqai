@@ -140,7 +140,7 @@ describe("auto mode", () => {
     expect(r.done).toMatchObject({ provider: "gemini" });
   });
 
-  it("follows the student's order and skips models they switched off", async () => {
+  it("follows the user's order and skips models they switched off", async () => {
     scripts = { groq: ok("Groq"), gemini: ok("Gemini") };
     const r = await run({
       keys: { gemini: "g", groq: "q" },
@@ -241,7 +241,7 @@ describe("paid lane", () => {
     expect(r.error).toBeInstanceOf(NoModelAvailableError);
   });
 
-  it("is used only after every free model, and only with the student's OK", async () => {
+  it("is used only after every free model, and only with the user's OK", async () => {
     scripts = { gemini: fail(rateLimit(60_000)), anthropic: ok("Claude", { inputTokens: 1_000, outputTokens: 500 }) };
     const confirmPaid = vi.fn(async () => true);
     deps.confirmPaid = confirmPaid;
@@ -254,7 +254,7 @@ describe("paid lane", () => {
     expect(deps.spend.spentThisMonth()).toBeCloseTo(0.014);
   });
 
-  it("stops if the student says no", async () => {
+  it("stops if the user says no", async () => {
     scripts = { gemini: fail(rateLimit(60_000)), anthropic: ok("Claude") };
     deps.confirmPaid = async () => false;
     const r = await run({ keys: { gemini: "g", anthropic: "a" }, paid: paidOn });

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { GET, MAX_BODY_BYTES, POST } from "@/app/api/relay/[provider]/[...path]/route";
 import { relayTarget, toRelayUrl } from "./relay";
 
-// The relay checks the login first; these tests are about forwarding, so a student is signed in
+// The relay checks the login first; these tests are about forwarding, so a user is signed in
 // (the real login check is covered in lib/server/accounts.test.ts).
 const session = vi.hoisted(() => ({ user: { id: "u1" } as { id: string } | null }));
 vi.mock("@/lib/server/guard", () => ({ currentUser: async () => session.user }));

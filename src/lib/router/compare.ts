@@ -23,7 +23,7 @@ export type CompareEvent = { index: number } & (RouterEvent | { type: "error"; m
 
 const refKey = (r: ModelRef) => `${r.provider}/${r.model}`;
 
-/** Free models in the student's order that have a key, aren't switched off, and can answer now. */
+/** Free models in the user's order that have a key, aren't switched off, and can answer now. */
 export function comparableModels(
   order: ModelRef[],
   keys: Partial<Record<ProviderId, string>>,
@@ -40,7 +40,7 @@ export function comparableModels(
 }
 
 /**
- * The models to compare: the student's saved picks that are still usable,
+ * The models to compare: the user's saved picks that are still usable,
  * topped up from the usable list, at most MAX_COMPARE. Models that share one
  * allowance (like NVIDIA's) are fine to pick together.
  */

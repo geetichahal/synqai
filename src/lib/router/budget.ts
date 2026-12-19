@@ -1,9 +1,9 @@
 /**
- * Budget alerts for the paid lane: warn the student as spending approaches
+ * Budget alerts for the paid lane: warn the user as spending approaches
  * their monthly cap, before the cap stops paid replies.
  */
 
-/** Warning levels the student can pick, as a share of the cap. */
+/** Warning levels the user can pick, as a share of the cap. */
 export const WARN_LEVELS = [0.5, 0.7, 0.8, 0.9] as const;
 export const DEFAULT_WARN_AT = 0.8;
 
@@ -37,7 +37,7 @@ export function nextReset(t: number): number {
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1);
 }
 
-/** Alerts the student has closed this month, so each shows once. */
+/** Alerts the user has closed this month, so each shows once. */
 export interface AlertsSeen {
   month: string;
   levels: BudgetLevel[];

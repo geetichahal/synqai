@@ -1,6 +1,6 @@
 "use client";
 /**
- * "Try first" button next to Compare: the student picks which of their models
+ * "Try first" button next to Compare: the user picks which of their models
  * SynqAI tries first, and can nudge the rest up or down. It edits the same
  * order as Settings → Models; the router falls back down this list.
  */
@@ -39,7 +39,7 @@ export function OrderPicker({ disabled }: { disabled: boolean }) {
   const order = completeOrder(settings.order, catalog);
   const lane = (r: ModelRef) => catalog.find((p) => p.id === r.provider)?.lane;
   const switchedOff = new Set(settings.disabled);
-  // Only models this student can actually use: a key, available for it, not switched off,
+  // Only models this user can actually use: a key, available for it, not switched off,
   // and paid ones only when the paid lane is on.
   const usable = order.filter(
     (r) =>

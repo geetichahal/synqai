@@ -1,8 +1,8 @@
 /**
  * Conversation memory that works the same on every provider.
  *
- * Two parts, both saved in the browser and editable by the student:
- *  - notes: lasting facts about the student ("3rd-year CSE, DBMS exam Friday"),
+ * Two parts, both saved in the browser and editable by the user:
+ *  - notes: lasting facts about the user ("works as a web developer, prefers short answers"),
  *    carried into every chat
  *  - a summary of this chat's older messages, so a model gets the gist plus
  *    the last few messages in full instead of the whole history
@@ -18,7 +18,7 @@ import { estimateTokens, MESSAGE_OVERHEAD } from "../router/tokens";
 export interface MemoryNote {
   id: string;
   text: string;
-  /** "auto": suggested by the model while summarising; "user": typed by the student. */
+  /** "auto": suggested by the model while summarising; "user": typed by the user. */
   source: "auto" | "user";
   createdAt: number;
 }
@@ -67,7 +67,7 @@ export function unsummarized<T extends Msg>(history: T[], summary: ChatSummary |
 /**
  * Which messages to fold into the summary now, if any: the unsummarised ones
  * except the last KEEP_RECENT, once they are big enough to be worth it. The
- * kept part always starts with a student message.
+ * kept part always starts with a user message.
  */
 export function messagesToFold<T extends Msg>(history: T[], memory: MemoryState): T[] | null {
   if (!memory.enabled) return null;
@@ -79,12 +79,12 @@ export function messagesToFold<T extends Msg>(history: T[], memory: MemoryState)
   return tokensOf(fold) >= SUMMARY_TRIGGER_TOKENS ? fold : null;
 }
 
-/** The system message: base instructions plus the student's notes and the chat summary. */
+/** The system message: base instructions plus the user's notes and the chat summary. */
 export function systemWithMemory(base: string, memory: MemoryState): string {
   if (!memory.enabled) return base;
   const parts = [base];
   if (memory.notes.length > 0) {
-    parts.push(`About the student (notes they saved; use when relevant):\n${memory.notes.map((n) => `- ${n.text}`).join("\n")}`);
+    parts.push(`About the user (notes they saved; use when relevant):\n${memory.notes.map((n) => `- ${n.text}`).join("\n")}`);
   }
   if (memory.summary?.text.trim()) {
     parts.push(`Summary of the earlier part of this conversation:\n${memory.summary.text.trim()}`);
@@ -108,7 +108,7 @@ export function buildConversation<T extends Msg>(base: string, history: T[], mem
   const hasFiles = history.some((m) => m.files?.length);
   let system = systemWithMemory(base, memory);
   if (hasFiles) system += `\n\n${FILE_RULES}`;
-  if (pinned.length) system += `\n\nFiles the student shared earlier in this chat:\n\n${pinned.map(fileBlock).join("\n\n")}`;
+  if (pinned.length) system += `\n\nFiles the user shared earlier in this chat:\n\n${pinned.map(fileBlock).join("\n\n")}`;
   return {
     messages: [{ role: "system", content: system }, ...recent.map((m) => ({ role: m.role, content: withFiles(m.content, m.files) }))],
     use: {
@@ -120,19 +120,19 @@ export function buildConversation<T extends Msg>(base: string, history: T[], mem
 
 // ---------- Asking a model to update the memory ----------
 
-const SUMMARY_RULES = `You keep the memory for a student's study chat with an AI tutor.
-Update the running summary so it also covers the new messages, and list any new lasting facts about the student.
+const SUMMARY_RULES = `You keep the memory for a chat between a user and an AI assistant.
+Update the running summary so it also covers the new messages, and list any new lasting facts about the user.
 
-Summary: under 200 words, plain text. Keep what a tutor needs to continue: the topics covered, key definitions, results or code the tutor gave, what the student is working on, decisions made and open questions. Drop greetings and repetition.
+Summary: under 200 words, plain text. Keep what the assistant needs to continue: the topics covered, key definitions, results or code the assistant gave, what the user is working on, decisions made and open questions. Drop greetings and repetition.
 
-Facts: only lasting things the student said about themselves or their goals: course, year, subjects, exam dates, deadlines, level, preferred language or explanation style. Short, in the third person ("Studies B.Tech CSE, 3rd year"). Never include passwords, API keys, contact details, health, money or anything the student asked to forget. Don't repeat facts already known. Use an empty list when there is nothing new.
+Facts: only lasting things the user said about themselves or their goals: work or field of study, projects, interests, deadlines, level of experience, preferred language or answer style. Short, in the third person ("Works as a web developer"). Never include passwords, API keys, contact details, health, money or anything the user asked to forget. Don't repeat facts already known. Use an empty list when there is nothing new.
 
 Reply with JSON only, exactly: {"summary": "...", "facts": ["..."]}`;
 
 export function buildSummaryRequest(previous: string | undefined, fold: Msg[], knownNotes: MemoryNote[]): ChatMessage[] {
   // Files are kept separately, so the summary only needs to know they were shared.
   const shared = (m: Msg) => (m.files?.length ? ` [shared ${m.files.map((f) => f.name).join(", ")}]` : "");
-  const transcript = fold.map((m) => `${m.role === "user" ? "Student" : "Tutor"}: ${m.content}${shared(m)}`).join("\n\n");
+  const transcript = fold.map((m) => `${m.role === "user" ? "User" : "Assistant"}: ${m.content}${shared(m)}`).join("\n\n");
   const parts = [
     previous?.trim() ? `Current summary:\n<summary>\n${previous.trim()}\n</summary>` : "There is no summary yet.",
     knownNotes.length ? `Facts already known:\n${knownNotes.map((n) => `- ${n.text}`).join("\n")}` : "",
@@ -175,7 +175,7 @@ export function mergeNotes(notes: MemoryNote[], facts: string[], now: number, ne
     added.push({ id: newId(), text, source: "auto", createdAt: now });
   }
   const all = [...notes, ...added];
-  // Over the limit: drop the oldest automatic notes first; the student's own stay.
+  // Over the limit: drop the oldest automatic notes first; the user's own stay.
   while (all.length > MAX_NOTES) {
     const i = all.findIndex((n) => n.source === "auto");
     all.splice(i === -1 ? 0 : i, 1);

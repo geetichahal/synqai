@@ -6,7 +6,7 @@
  * provider will run out; the provider's own 429 response is always the final
  * word (see quota/tracker.ts). Model ids should be checked against each
  * provider's live /models list when a key is added (see key-check.ts);
- * models missing from a student's list are skipped automatically.
+ * models missing from a user's list are skipped automatically.
  *
  * Order matters: within a lane, earlier providers are tried first by default.
  */

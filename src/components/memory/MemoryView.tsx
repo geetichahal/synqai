@@ -1,5 +1,5 @@
 "use client";
-/** View, edit and clear what SynqAI remembers: notes about the student and the open chat's summary. */
+/** View, edit and clear what SynqAI remembers: notes about the user and the open chat's summary. */
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { PageShell, Toggle, buttonPrimary, buttonSecondary, inputClass } from "@/components/ui";
@@ -55,7 +55,7 @@ export function MemoryView() {
       <section className={`mt-10 transition ${memory.enabled ? "" : "opacity-60"}`}>
         <h2 className="font-display text-xl font-semibold">Notes about you</h2>
         <p className="mt-1 text-sm text-muted">
-          Lasting facts, like your course or exam dates, used in every chat. Some are picked up from your chats (marked “Learned”); passwords,
+          Lasting facts, like your job, your projects or how you like answers, used in every chat. Some are picked up from your chats (marked “Learned”); passwords,
           keys and contact details are never saved. {memory.notes.length} of {MAX_NOTES}.
         </p>
         <ul className="mt-4 space-y-2">
@@ -84,7 +84,7 @@ export function MemoryView() {
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             maxLength={200}
-            placeholder="e.g. 3rd-year CSE student, DBMS exam on 18 Dec"
+            placeholder="e.g. I'm a web developer; keep answers short"
             className={inputClass}
  />
           <button type="submit" disabled={!draft.trim() || memory.notes.length >= MAX_NOTES} className={`${buttonPrimary} shrink-0`}>

@@ -62,7 +62,7 @@ export default function Home() {
             </h1>
             <p className="mt-5 max-w-lg text-lg text-muted">
               Add your free keys for Gemini, Groq, NVIDIA and more. When one model&apos;s free quota runs out, SynqAI hands your conversation
-              to the next one, so you keep studying without paying.
+              to the next one, so you keep going without paying.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link
@@ -84,7 +84,7 @@ export default function Home() {
         {/* Calculator */}
         <Section id="quota" eyebrow="Free, added up" title="How much free AI do you get?">
           <p className="mb-6 max-w-2xl text-muted">
-            One free tier runs out fast. Several together last a whole day of studying. Pick the keys you&apos;d add:
+            One free tier runs out fast. Several together last a whole day of heavy use. Pick the keys you&apos;d add:
           </p>
           <QuotaCalculator />
         </Section>
@@ -161,7 +161,7 @@ export default function Home() {
         </Section>
 
         {/* FAQ */}
-        <Section id="faq" eyebrow="FAQ" title="Questions students ask">
+        <Section id="faq" eyebrow="FAQ" title="Common questions">
           <div className="space-y-2">
             {FAQ.map((f) => (
               <details key={f.q} className="group rounded-theme border-theme bg-surface px-5 py-4 shadow-theme">

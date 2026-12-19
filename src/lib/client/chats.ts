@@ -21,7 +21,7 @@ export interface ChatInfo {
   createdAt: number;
   updatedAt: number;
   pinned?: boolean;
-  /** Set once the student renames it; the title then stops following the first question. */
+  /** Set once the user renames it; the title then stops following the first question. */
   renamed?: boolean;
   /** The first question, shortened, so the list can be searched without opening every chat. */
   preview?: string;

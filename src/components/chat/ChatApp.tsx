@@ -24,7 +24,7 @@ const SUGGESTIONS = [
   { feature: "Knows who's answering", text: "Which AI model is answering me right now?" },
   { feature: "Math, properly typeset", text: "Solve x² − 5x + 6 = 0 step by step, with the formula you used" },
   { feature: "Code with highlighting", text: "Write binary search in Python and explain each line" },
-  { feature: "Tables for revision", text: "Compare TCP and UDP in a table I can revise from" },
+  { feature: "Tables at a glance", text: "Compare renting and buying a home in a simple table" },
 ];
 
 export function ChatApp() {
@@ -71,7 +71,7 @@ export function ChatApp() {
   const hasKeys = Object.keys(keys).length > 0;
   const all = live ? [...messages, live] : messages;
 
-  // Follow the reply as it streams, unless the student scrolled up to read.
+  // Follow the reply as it streams, unless the user scrolled up to read.
   // Whether they're at the bottom is decided when they scroll, before the page grows.
   const followRef = useRef(true);
   useEffect(() => {

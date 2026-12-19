@@ -1,9 +1,9 @@
 /**
- * Model leaderboard: which models work best for this student, worked out
+ * Model leaderboard: which models work best for this user, worked out
  * from their own chats (saved to their account, like everything else).
  *
  * Every answer leaves one small record: which model, what the question was
- * about, how fast the first words came, and whether it failed. The student's
+ * about, how fast the first words came, and whether it failed. The user's
  * 👍/👎 and their picks in compare mode are the votes.
  *
  * Running out of free quota is not held against a model: that's the free
@@ -36,7 +36,7 @@ export interface RunRecord {
   /** Output tokens per second once the answer started. */
   tokensPerSec?: number;
   rating?: 1 | -1;
-  /** For compare answers: the compare round (the reply's id), and whether the student picked this one. */
+  /** For compare answers: the compare round (the reply's id), and whether the user picked this one. */
   round?: string;
   won?: boolean;
 }
@@ -87,7 +87,7 @@ export function addRuns(log: RunRecord[], runs: RunRecord[], max = MAX_RUNS): Ru
   return next.length > max ? next.slice(next.length - max) : next;
 }
 
-/** Sets (or with undefined, removes) the student's vote on one answer. */
+/** Sets (or with undefined, removes) the user's vote on one answer. */
 export function rateRun(log: RunRecord[], id: string, rating: 1 | -1 | undefined): RunRecord[] {
   return log.map((r) => {
     if (r.id !== id) return r;
@@ -97,7 +97,7 @@ export function rateRun(log: RunRecord[], id: string, rating: 1 | -1 | undefined
   });
 }
 
-/** The student chose one answer in a compare: it wins that round, the others lose it. */
+/** The user chose one answer in a compare: it wins that round, the others lose it. */
 export function pickWinner(log: RunRecord[], round: string, winnerId: string): RunRecord[] {
   return log.map((r) => (r.round === round && r.outcome === "answered" ? { ...r, won: r.id === winnerId } : r));
 }
@@ -110,7 +110,7 @@ export interface Row extends ModelRef {
   limited: number;
   up: number;
   down: number;
-  /** Compare rounds the student judged, and how many this model won. */
+  /** Compare rounds the user judged, and how many this model won. */
   rounds: number;
   wins: number;
   /** 0–1, smoothed so one vote doesn't decide everything. */

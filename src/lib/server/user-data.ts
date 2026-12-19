@@ -1,10 +1,10 @@
 /**
- * Reading and writing a student's data. Every query is scoped by the signed-in
+ * Reading and writing a user's data. Every query is scoped by the signed-in
  * user's id, which comes from the session, never from the request.
  *
  * Values are encrypted at rest (AES-256-GCM, key from DATA_ENCRYPTION_KEY), with
  * the user id and data name as associated data: a copied database is unreadable
- * without the key, and one student's row can't be pasted into another's.
+ * without the key, and one user's row can't be pasted into another's.
  */
 import "server-only";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
@@ -50,7 +50,7 @@ export function decryptValue(userId: string, name: string, stored: string): stri
 }
 
 /**
- * A student's data, by name, as the JSON text each store saved. Saved
+ * A user's data, by name, as the JSON text each store saved. Saved
  * conversations ("chat:<id>") are left out unless asked for: the app fetches
  * one when it's opened, and only the full download needs them all.
  */
@@ -84,7 +84,7 @@ export async function loadOne(userId: string, name: SyncName): Promise<string | 
   return row ? decryptValue(userId, name, row.value) : null;
 }
 
-/** How many saved conversations the student has. */
+/** How many saved conversations the user has. */
 export async function chatCount(userId: string): Promise<number> {
   const db = await getDb();
   const [row] = await db
@@ -94,7 +94,7 @@ export async function chatCount(userId: string): Promise<number> {
   return Number(row?.n ?? 0);
 }
 
-/** Whether the student already has this row. */
+/** Whether the user already has this row. */
 export async function exists(userId: string, name: SyncName): Promise<boolean> {
   const db = await getDb();
   const [row] = await db

@@ -1,6 +1,6 @@
 /**
- * Prompt improver: rewrites a student's draft question so a model can answer
- * it well. The rewrite is only a suggestion; the student decides whether to use it.
+ * Prompt improver: rewrites a user's draft question so a model can answer
+ * it well. The rewrite is only a suggestion; the user decides whether to use it.
  */
 import type { ChatMessage } from "../providers/types";
 
@@ -12,18 +12,18 @@ export const STYLES: { id: ImproveStyle; label: string; hint: string }[] = [
   { id: "detailed", label: "More detailed", hint: "Ask for depth, examples and a self-check" },
 ];
 
-const RULES = `You improve questions that students write to an AI tutor.
-Rewrite the student's draft so an AI model can give a clear, useful answer.
+const RULES = `You improve questions that people write to an AI assistant.
+Rewrite the user's draft so an AI model can give a clear, useful answer.
 Rules:
 - Do NOT answer the question. Output only the rewritten prompt.
-- Write it as the student, in the first person, in the same language as the draft.
-- Keep the student's intent. Don't invent facts, numbers, code or course details they didn't give. Where something important is missing, add a short placeholder in square brackets for them to fill in, like [your course or exam].
+- Write it as the user, in the first person, in the same language as the draft.
+- Keep the user's intent. Don't invent facts, numbers, code or other details they didn't give. Where something important is missing, add a short placeholder in square brackets for them to fill in, like [your deadline] or [your audience].
 - Use the recent conversation, if given, only to make vague words like "this" or "it" concrete.
 - No preamble, no quotes, no notes about what you changed.`;
 
 const STYLE_RULES: Record<ImproveStyle, string> = {
   specific:
-    "Style: specific. Make it precise: the exact topic, what exactly they want to know, the level to pitch it at (a student), and any constraints. Keep it short: one to three sentences.",
+    "Style: specific. Make it precise: the exact topic, what exactly they want to know, the level to pitch it at (if it matters), and any constraints. Keep it short: one to three sentences.",
   structured:
     "Style: structured. Organise it as: one line with the goal; a line of context; a short bulleted list of what the answer should cover; a line saying the format wanted (for example steps, a table or bullet points). Use plain Markdown.",
   detailed:
@@ -38,11 +38,11 @@ export function buildImproveMessages(draft: string, style: ImproveStyle, recent:
   const context = recent
     .filter((m) => m.role !== "system")
     .slice(-CONTEXT_MESSAGES)
-    .map((m) => `${m.role === "user" ? "Student" : "Tutor"}: ${m.content.length > CONTEXT_CHARS ? m.content.slice(0, CONTEXT_CHARS) + "…" : m.content}`)
+    .map((m) => `${m.role === "user" ? "User" : "Assistant"}: ${m.content.length > CONTEXT_CHARS ? m.content.slice(0, CONTEXT_CHARS) + "…" : m.content}`)
     .join("\n");
   const body = [
     context && `Recent conversation (for reference only):\n<conversation>\n${context}\n</conversation>`,
-    `The student's draft to rewrite:\n<draft>\n${draft.trim()}\n</draft>`,
+    `The user's draft to rewrite:\n<draft>\n${draft.trim()}\n</draft>`,
   ]
     .filter(Boolean)
     .join("\n\n");

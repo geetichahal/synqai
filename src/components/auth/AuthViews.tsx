@@ -127,7 +127,7 @@ function Submit({ busy, children }: { busy: boolean; children: React.ReactNode }
   );
 }
 
-/** Turns a Better Auth error into a sentence for the student. */
+/** Turns a Better Auth error into a sentence for the user. */
 function message(error: { status?: number; message?: string } | null | undefined, fallback: string): string {
   if (!error) return fallback;
   if (error.status === 429) return "Too many attempts. Wait a minute, then try again.";
@@ -234,7 +234,7 @@ export function SignupView() {
           <Heading title="Create your account" sub="Free. Bring your own free AI keys; we never charge you." />
           <form onSubmit={submit} className="space-y-4" noValidate>
             <Field label="Name" id="name" autoComplete="name" required value={name} onChange={(e) => setName(e.target.value)} placeholder="Asha" maxLength={80} />
-            <Field label="Email" id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@college.edu" />
+            <Field label="Email" id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
             <PasswordField label="Password" id="password" value={password} onChange={setPassword} autoComplete="new-password" hint={`At least ${MIN_PASSWORD} characters. A short phrase is easiest to remember.`} />
             {error && <Notice tone="danger">{error}</Notice>}
             <Submit busy={busy}>Create account</Submit>
@@ -302,7 +302,7 @@ export function LoginView() {
         </div>
       )}
       <form onSubmit={submit} className="space-y-4">
-        <Field label="Email" id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@college.edu" />
+        <Field label="Email" id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
         <PasswordField
           label="Password"
           id="password"
@@ -419,7 +419,7 @@ export function ForgotPasswordView() {
             else setDone(true);
           }}
         >
-          <Field label="Email" id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@college.edu" />
+          <Field label="Email" id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
           {error && <Notice tone="danger">{error}</Notice>}
           <Submit busy={busy}>Send reset link</Submit>
           <p className="text-center text-sm text-muted">
