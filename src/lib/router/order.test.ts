@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CATALOG } from "../providers/catalog";
-import { completeOrder, moveModel } from "./order";
+import { completeOrder, moveModel, moveToFront } from "./order";
 import { defaultOrder } from "./router";
 
 const ref = (provider: string, model: string) => ({ provider, model }) as { provider: never; model: string };
@@ -37,5 +37,35 @@ describe("moveModel", () => {
     const firstPaid = order.findIndex((r) => r.provider === "anthropic");
     expect(moveModel(order, order[firstPaid], -1, CATALOG)).toBe(order);
     expect(moveModel(order, order[firstPaid - 1], 1, CATALOG)).toBe(order);
+  });
+});
+
+describe("moveToFront", () => {
+  const order = defaultOrder(CATALOG);
+  const laneOf = (r: { provider: string }) => CATALOG.find((p) => p.id === r.provider)?.lane;
+  const lastFree = [...order].reverse().find((r) => laneOf(r) === "free")!;
+  const lastPaid = [...order].reverse().find((r) => laneOf(r) === "paid");
+
+  it("makes a free model the first one tried", () => {
+    const next = moveToFront(order, lastFree, CATALOG);
+    expect(next[0]).toEqual(lastFree);
+    expect(next).toHaveLength(order.length);
+  });
+
+  it("keeps every other model in its old order", () => {
+    const next = moveToFront(order, lastFree, CATALOG);
+    expect(next.slice(1)).toEqual(order.filter((r) => r !== lastFree));
+  });
+
+  it("moves a paid model to the front of the paid models, still after every free one", () => {
+    if (!lastPaid) return;
+    const next = moveToFront(order, lastPaid, CATALOG);
+    const firstPaidAt = next.findIndex((r) => laneOf(r) === "paid");
+    expect(next[firstPaidAt]).toEqual(lastPaid);
+    expect(next.slice(0, firstPaidAt).every((r) => laneOf(r) === "free")).toBe(true);
+  });
+
+  it("ignores a model that isn't in the order", () => {
+    expect(moveToFront(order, { provider: "gemini", model: "nope" }, CATALOG)).toBe(order);
   });
 });

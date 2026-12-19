@@ -8,6 +8,7 @@ import { useOnline } from "@/lib/client/pwa";
 import { useNow } from "@/lib/client/use-now";
 import { BudgetAlert } from "./BudgetAlert";
 import { ComparePicker, useCompare } from "./ComparePicker";
+import { OrderPicker } from "./OrderPicker";
 import { Composer } from "./Composer";
 import { MessageView } from "./MessageView";
 import { ModelPicker } from "./ModelPicker";
@@ -114,7 +115,15 @@ export function ChatApp() {
               This chat is too big to save (large files). Start a new chat to keep saving.
             </p>
           )}
-          {hasKeys && <ComparePicker disabled={busy} />}
+          {hasKeys &&
+            (compareMode.on ? (
+              <ComparePicker disabled={busy} />
+            ) : (
+              <div className="relative flex items-start gap-1.5">
+                <ComparePicker disabled={busy} />
+                <OrderPicker disabled={busy} />
+              </div>
+            ))}
           <Composer busy={busy} hasHistory={messages.length > 0} onSend={ask} onStop={stop} />
           <p className="mt-2 text-center text-[11px] text-muted">
             Free models can make mistakes. Your chats and keys are saved to your account.
@@ -150,7 +159,8 @@ function EmptyState({ hasKeys, onPick }: { hasKeys: boolean; onPick: (t: string)
             </button>
           ))}
           <p className="text-xs leading-relaxed text-muted sm:col-span-2">
-            SynqAI picks a model for you, or choose one yourself from{" "}
+            SynqAI picks a model for you. Choose which one it tries first with{" "}
+            <span className="font-medium text-text">First</span> above the message box, or fix one model from{" "}
             <span className="font-medium text-text">Auto</span> at the top. Also try: attach a PDF or Word file with the
             paperclip, speak your question with the mic, or turn on <span className="font-medium text-text">Compare</span>{" "}
             above the message box to ask two models at once.

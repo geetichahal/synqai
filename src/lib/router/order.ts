@@ -28,3 +28,12 @@ export function moveModel(order: ModelRef[], ref: ModelRef, direction: -1 | 1, c
   [next[from], next[to]] = [next[to], next[from]];
   return next;
 }
+
+/** Puts a model first among the models of its lane (free models always stay before paid ones). */
+export function moveToFront(order: ModelRef[], ref: ModelRef, catalog: ProviderConfig[]): ModelRef[] {
+  const laneOf = (r: ModelRef) => catalog.find((p) => p.id === r.provider)?.lane;
+  if (!order.some((r) => same(r, ref))) return order;
+  const rest = order.filter((r) => !same(r, ref));
+  const at = rest.findIndex((r) => laneOf(r) === laneOf(ref));
+  return at === -1 ? [...rest, ref] : [...rest.slice(0, at), ref, ...rest.slice(at)];
+}
