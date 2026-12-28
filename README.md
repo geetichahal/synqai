@@ -133,13 +133,15 @@ Limits apply per model on some providers (Groq, Gemini) and per account on other
 
 1. Free models that are ready, in the user's order
 2. Free models predicted to be used up (limits are estimates, so they are still worth a try)
-3. Paid models, only if enabled, only with the user's OK, and only if the **worst-case** cost of the reply fits under the monthly cap
+3. Free models resting only because of a server or network error moments ago (better than giving up)
+4. One more try of the free models that failed with a server or network error before writing anything, after 1.2 s
+5. Paid models, only if enabled, only with the user's OK, and only if the **worst-case** cost of the reply fits under the monthly cap
 
-When a model fails, the router records why, tells the UI (and whether to clear a half-finished reply), and moves on; a rejected key skips that provider's other models too. Before each attempt the history is trimmed to fit that model's context window ([trim.ts](src/lib/router/trim.ts)). In *locked* mode the chosen model is used alone and its errors are shown, not hidden.
+When a model fails, the router records why, tells the UI (and whether to clear a half-finished reply), and moves on; a rejected key skips that provider's other models too. Steps 3 and 4 came from using SynqAI with one real Gemini key: Gemini's free tier sometimes answers `503 high demand`, and with one key that used to end the question, then block the next ones for 30 s. Now a hiccup costs about a second, and rate-limit rests set by the provider are still respected. The chat shows what happened ("tried again", "switched from", or "failed"), not always "switched". Before each attempt the history is trimmed to fit that model's context window ([trim.ts](src/lib/router/trim.ts)). In *locked* mode the chosen model is used alone and its errors are shown, not hidden.
 
 **Choosing the order.** The *First* button next to Compare ([OrderPicker.tsx](src/components/chat/OrderPicker.tsx)) shows the user's usable models (a key, not switched off, paid ones only when the paid lane is on), numbered in the order above. Clicking a model makes it first ([`moveToFront`](src/lib/router/order.ts)); the arrows move one up or down. It edits the same saved order as Settings → Models, so it follows the user to other devices. Free models always stay ahead of paid ones whatever the order, and while a model is locked at the top the panel says the order isn't in use, with a *Switch to Auto* link.
 
-**Knowing who's answering.** Each attempt adds one line to the system prompt naming the model and provider that is about to answer ([`withModelIdentity`](src/lib/router/router.ts)), so "which model are you?" gets a straight answer, also after a switch. Background jobs (memory summaries, the prompt improver) leave it out.
+**Knowing who's answering.** Each attempt adds one line to the system prompt naming the model and provider that is about to answer ([`withModelIdentity`](src/lib/router/router.ts)), so "which model are you?" gets a straight answer, also after a switch. It's worded as background ("don't mention this unless asked"): an earlier "say that plainly before anything else" made Gemini Flash-Lite open 5 of 5 answers with "I am Gemini…"; the new wording does it in 0 of 5 and still names itself when asked. Background jobs (memory summaries, the prompt improver) leave it out.
 
 ### The spending cap
 

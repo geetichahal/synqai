@@ -60,13 +60,25 @@ export function ChatStatus({ live, last }: { live: UiMessage | null; last: UiMes
   if (switchKey !== seenSwitch) {
     setSeenSwitch(switchKey);
     const s = switches.at(-1);
-    if (live && s && switches.length > 0) setTransient({ kind: "switching", text: `${providerName(s.provider)} ${shortReason(s.reason)} · handing over`, key: switchKey });
+    if (live && s && switches.length > 0) {
+      const why = shortReason(s.reason);
+      // A server or network hiccup may be retried on the same model, so don't promise a hand-over.
+      setTransient({
+        kind: "switching",
+        text: `${providerName(s.provider)} ${why} · ${why === "didn't answer" ? "trying again" : "handing over"}`,
+        key: switchKey,
+      });
+    }
   }
   if ((live?.id ?? null) !== seenLive) {
     setSeenLive(live?.id ?? null);
     if (!live && last?.role === "assistant" && last.meta) {
       if (last.meta.status === "done") {
-        const who = last.compare ? `${last.compare.length} models` : last.meta.provider && last.meta.model ? modelLabel(last.meta.provider, last.meta.model) : "";
+        const who = last.compare
+          ? `${last.compare.length} models`
+          : last.meta.provider && last.meta.model
+            ? modelLabel(last.meta.provider, last.meta.model)
+            : "";
         setTransient({ kind: "done", text: who ? `Answered by ${who}` : "Answered", key: `done:${last.id}` });
       } else if (last.meta.status === "error") {
         setTransient({ kind: "error", text: "No model could answer", key: `error:${last.id}` });
@@ -140,9 +152,13 @@ export function QuotaChip() {
       className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border-theme bg-surface px-2.5 text-xs text-muted shadow-theme-sm transition hover:border-line-strong hover:text-text"
     >
       <Gauge className="size-3.5 text-accent" aria-hidden="true" />
-      <span className="font-medium text-text">{summary.modelsReady}/{summary.modelsTotal}</span>
+      <span className="font-medium text-text">
+        {summary.modelsReady}/{summary.modelsTotal}
+      </span>
       <span className="hidden sm:inline">ready</span>
-      <span className="text-line-strong" aria-hidden="true">·</span>
+      <span className="text-line-strong" aria-hidden="true">
+        ·
+      </span>
       <span className="font-medium text-text">{left}</span>
       <span className="hidden sm:inline">left today</span>
     </Link>

@@ -1,5 +1,5 @@
 "use client";
-import { ArrowLeftRight, CircleAlert, Clock, Scissors, Square } from "lucide-react";
+import { ArrowLeftRight, CircleAlert, Clock, RotateCcw, Scissors, Square } from "lucide-react";
 import { SyncNodes } from "@/components/SyncNodes";
 import { formatUsd, formatWait, modelLabel, providerName } from "@/lib/client/labels";
 import type { UiMessage } from "@/lib/client/store";
@@ -9,7 +9,6 @@ import { Markdown } from "./Markdown";
 import { FileChip } from "./FileChip";
 import { MemoryUsed } from "./MemoryUsed";
 import { RateButtons } from "./RateButtons";
-
 
 export function MessageView({
   message,
@@ -82,14 +81,27 @@ export function MessageView({
 
         {meta.switches.length > 0 && (
           <ul className="mb-2 space-y-1">
-            {meta.switches.map((s, i) => (
-              <li key={i} className="animate-fade flex items-center gap-1.5 text-xs text-muted">
-                <ArrowLeftRight className="size-3.5 shrink-0 text-accent" aria-hidden="true" />
-                <span>
-                  Switched from <strong className="font-semibold text-text">{modelLabel(s.provider, s.model)}</strong> · {s.reason}
-                </span>
-              </li>
-            ))}
+            {meta.switches.map((s, i) => {
+              const what = switchOutcome(meta, i);
+              const name = <strong className="font-semibold text-text">{modelLabel(s.provider, s.model)}</strong>;
+              return (
+                <li key={i} className="animate-fade flex items-center gap-1.5 text-xs text-muted">
+                  {what === "retried" ? (
+                    <RotateCcw className="size-3.5 shrink-0 text-accent" aria-hidden="true" />
+                  ) : what === "failed" ? (
+                    <CircleAlert className="size-3.5 shrink-0 text-danger" aria-hidden="true" />
+                  ) : (
+                    <ArrowLeftRight className="size-3.5 shrink-0 text-accent" aria-hidden="true" />
+                  )}
+                  <span>
+                    {what === "switched" && "Switched from "}
+                    {name} · {s.reason}
+                    {what === "retried" && " · tried again"}
+                    {what === "failed" && " · failed"}
+                  </span>
+                </li>
+              );
+            })}
           </ul>
         )}
 
@@ -135,4 +147,16 @@ export function MessageView({
       </div>
     </div>
   );
+}
+
+/**
+ * What happened after a failed attempt: another model took over, the same one
+ * was tried again (the router retries once after a server or network error),
+ * or it was the last try of an answer that failed.
+ */
+function switchOutcome(meta: NonNullable<UiMessage["meta"]>, i: number): "switched" | "retried" | "failed" {
+  const s = meta.switches[i];
+  const next = i + 1 < meta.switches.length ? meta.switches[i + 1] : meta.status === "error" ? null : { provider: meta.provider, model: meta.model };
+  if (!next) return "failed";
+  return next.provider === s.provider && next.model === s.model ? "retried" : "switched";
 }

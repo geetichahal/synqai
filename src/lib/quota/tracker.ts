@@ -35,6 +35,8 @@ export interface UsageEvent {
 export interface Cooldown {
   until: number;
   reason: string;
+  /** A short rest after a server or network error, not a limit the provider set. */
+  soft?: boolean;
 }
 
 /** Plain JSON, so it can be saved in the browser and restored. */
@@ -66,6 +68,8 @@ export interface ModelStatus {
   /** When it should be usable again (for predicted_out and cooling_down). */
   availableAt?: number;
   reason?: string;
+  /** cooling_down only after a server or network error: worth trying when nothing else works. */
+  softCooldown?: boolean;
   bucket: string;
   limits: QuotaLimits;
   used: Used;
@@ -137,7 +141,7 @@ export class QuotaTracker {
       }
       case "server":
       case "network":
-        this.cool(key, now + SERVER_COOLDOWN_MS, err.kind === "server" ? "Provider error" : "Network error");
+        this.cool(key, now + SERVER_COOLDOWN_MS, err.kind === "server" ? "Provider error" : "Network error", true);
         break;
       case "auth":
         this.state.authFailed[providerId] = err.message;
@@ -190,7 +194,7 @@ export class QuotaTracker {
 
     const cooldown = this.state.cooldowns[key];
     if (cooldown && cooldown.until > now) {
-      return { ...base, state: "cooling_down", availableAt: cooldown.until, reason: cooldown.reason };
+      return { ...base, state: "cooling_down", availableAt: cooldown.until, reason: cooldown.reason, ...(cooldown.soft ? { softCooldown: true } : {}) };
     }
 
     const tooBig =
@@ -218,10 +222,16 @@ export class QuotaTracker {
     return { ...base, state: fractionUsed >= LOW_THRESHOLD ? "low" : "ready" };
   }
 
-  private cool(key: string, until: number, reason: string): void {
+  private cool(key: string, until: number, reason: string, soft = false): void {
     const existing = this.state.cooldowns[key];
-    if (!existing || existing.until < until) this.state.cooldowns[key] = { until, reason };
+    const next: Cooldown = soft ? { until, reason, soft } : { until, reason };
+    if (!existing || existing.until <= this.now()) this.state.cooldowns[key] = next;
+    else if (!!existing.soft === soft) {
+      if (existing.until < until) this.state.cooldowns[key] = next;
+    } else if (!soft) this.state.cooldowns[key] = next; // a provider-set limit replaces a short rest
+    // and a short rest never replaces a provider-set limit
   }
+
 }
 
 function share(used: number, limit: number | undefined): number {

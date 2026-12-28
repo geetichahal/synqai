@@ -355,3 +355,131 @@ describe("telling the model who it is", () => {
     expect(systemOf(0).content).toBe("You are SynqAI.");
   });
 });
+
+describe("one retry after a provider hiccup", () => {
+  const server = () => new ProviderError("server", "503 overloaded");
+  const network = () => new ProviderError("network", "fetch failed");
+  /** Fails the first `n` calls, then answers. */
+  const flaky =
+    (n: number, err: () => ProviderError, text = "Second time lucky"): Script =>
+    (req) => {
+      const tries = calls.filter((c) => c.request.model === req.model).length;
+      return tries <= n ? fail(err())(req) : ok(text)(req);
+    };
+  let slept: number[];
+  beforeEach(() => {
+    slept = [];
+    deps.sleep = async (ms) => void slept.push(ms);
+  });
+
+  it("tries a single model again after a server error, once, after a short wait", async () => {
+    scripts = { gemini: flaky(1, server) };
+    const r = await run({ keys: { gemini: "g" } });
+    expect(r.text).toBe("Second time lucky");
+    expect(calls).toHaveLength(2);
+    expect(slept).toEqual([1200]);
+    expect(r.events.map((e) => e.type)).toEqual(["attempt", "fallback", "attempt", "text", "done"]);
+  });
+
+  it("also retries after a network error", async () => {
+    scripts = { gemini: flaky(1, network) };
+    const r = await run({ keys: { gemini: "g" } });
+    expect(r.done).toMatchObject({ provider: "gemini" });
+  });
+
+  it("gives up after the one retry", async () => {
+    scripts = { gemini: fail(server()) };
+    const r = await run({ keys: { gemini: "g" } });
+    expect(calls).toHaveLength(2);
+    expect(r.error).toBeInstanceOf(NoModelAvailableError);
+    expect((r.error as NoModelAvailableError).reason).toBe("all_failed");
+  });
+
+  it("doesn't retry when another model can answer straight away", async () => {
+    scripts = { gemini: fail(server()), groq: ok("Groq answers") };
+    const r = await run({ keys: { gemini: "g", groq: "q" } });
+    expect(r.done).toMatchObject({ provider: "groq" });
+    expect(calls.map((c) => c.provider)).toEqual(["gemini", "groq"]);
+    expect(slept).toEqual([]);
+  });
+
+  it("doesn't retry rate limits, rejected keys or a reply that had already started", async () => {
+    scripts = { gemini: fail(rateLimit(30_000)) };
+    await run({ keys: { gemini: "g" } });
+    expect(calls).toHaveLength(1);
+
+    calls = [];
+    deps.tracker = new QuotaTracker({ now: () => clock });
+    scripts = { gemini: fail(new ProviderError("auth", "401")) };
+    await run({ keys: { gemini: "g" } });
+    expect(calls).toHaveLength(1);
+
+    calls = [];
+    deps.tracker = new QuotaTracker({ now: () => clock });
+    scripts = { gemini: failAfter("Half", server()) };
+    await run({ keys: { gemini: "g" } });
+    expect(calls).toHaveLength(1);
+    expect(slept).toEqual([]);
+  });
+
+  it("retries the free model before offering a paid one", async () => {
+    scripts = { gemini: flaky(1, server, "Free after all"), anthropic: ok("Paid answer") };
+    const confirmPaid = vi.fn(async () => true);
+    deps.confirmPaid = confirmPaid;
+    const r = await run({ keys: { gemini: "g", anthropic: "a" }, paid: { enabled: true, monthlyCapUsd: 5, approval: "ask" } });
+    expect(r.text).toBe("Free after all");
+    expect(confirmPaid).not.toHaveBeenCalled();
+  });
+
+  it("stops waiting when the user presses Stop", async () => {
+    scripts = { gemini: fail(server()) };
+    const controller = new AbortController();
+    deps.sleep = async (_ms, signal) => {
+      controller.abort();
+      if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+    };
+    const r = await run({ keys: { gemini: "g" }, signal: controller.signal });
+    expect((r.error as Error).name).toBe("AbortError");
+    expect(calls).toHaveLength(1);
+  });
+
+  it("asks a model resting after a server error when nothing else is left, instead of saying all are resting", async () => {
+    deps.tracker.recordError("gemini", "gemini-3.5-flash-lite", server());
+    expect(deps.tracker.status("gemini", "gemini-3.5-flash-lite")).toMatchObject({ state: "cooling_down", softCooldown: true });
+    scripts = { gemini: ok("Back already") };
+    const r = await run({ keys: { gemini: "g" } });
+    expect(r.text).toBe("Back already");
+  });
+
+  it("still tries a resting model last, after every ready one", async () => {
+    deps.tracker.recordError("gemini", "gemini-3.5-flash-lite", server());
+    scripts = { gemini: ok("Gemini"), groq: ok("Groq") };
+    const r = await run({ keys: { gemini: "g", groq: "q" } });
+    expect(r.done).toMatchObject({ provider: "groq" });
+    expect(calls.map((c) => c.provider)).toEqual(["groq"]);
+  });
+
+  it("respects a rate-limit rest: no surprise call to a provider that said wait", async () => {
+    deps.tracker.recordError("gemini", "gemini-3.5-flash-lite", rateLimit(60_000));
+    scripts = { gemini: ok("Should not be called") };
+    const r = await run({ keys: { gemini: "g" } });
+    expect(calls).toHaveLength(0);
+    expect((r.error as NoModelAvailableError).reason).toBe("all_busy");
+  });
+});
+
+describe("tracker: short rests vs provider limits", () => {
+  it("a provider-set limit replaces a short rest, and a short rest never shortens a limit", () => {
+    const t = new QuotaTracker({ now: () => clock });
+    t.recordError("gemini", "gemini-3.5-flash-lite", new ProviderError("server", "500"));
+    t.recordError("gemini", "gemini-3.5-flash-lite", rateLimit(10_000));
+    let s = t.status("gemini", "gemini-3.5-flash-lite");
+    expect(s.softCooldown).toBeUndefined();
+    expect(s.availableAt).toBe(clock + 10_000);
+
+    t.recordError("gemini", "gemini-3.5-flash-lite", new ProviderError("server", "500"));
+    s = t.status("gemini", "gemini-3.5-flash-lite");
+    expect(s.softCooldown).toBeUndefined();
+    expect(s.reason).toBe("Rate limited by provider");
+  });
+});

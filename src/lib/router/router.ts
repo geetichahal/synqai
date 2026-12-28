@@ -15,14 +15,7 @@ import { CATALOG } from "../providers/catalog";
 import { ProviderError, type ProviderErrorKind } from "../providers/errors";
 import { createAdapter as defaultCreateAdapter } from "../providers/index";
 import { isAbortError } from "../providers/sse";
-import type {
-  ChatMessage,
-  Lane,
-  ProviderAdapter,
-  ProviderConfig,
-  ProviderId,
-  Usage,
-} from "../providers/types";
+import type { ChatMessage, Lane, ProviderAdapter, ProviderConfig, ProviderId, Usage } from "../providers/types";
 import type { Availability, QuotaTracker } from "../quota/tracker";
 import { costUsd, type SpendTracker } from "./cost";
 import { estimateMessages, estimateTokens, maxMessageTokens, maxTokens } from "./tokens";
@@ -68,8 +61,10 @@ export interface RouteOptions {
  */
 export function withModelIdentity(messages: ChatMessage[], providerName: string, modelLabel: string): ChatMessage[] {
   const note =
-    `This reply is being written by ${modelLabel}, from ${providerName}, which SynqAI's router chose for this message. ` +
-    `If you are asked which model or AI you are, say that plainly in one sentence before anything else. ` +
+    // Measured on Gemini Flash-Lite: "say that ... before anything else" made it introduce itself in
+    // every reply (5/5); this wording: 0/5 unasked, and still names itself when asked (2/2).
+    `For your information: this reply is being written by ${modelLabel}, from ${providerName}, chosen by SynqAI's router. ` +
+    `Don't mention this unless the user asks which model or AI you are; if they do, name ${modelLabel} plainly in one sentence. ` +
     `SynqAI can switch to a different model on later messages when a free quota runs out, so earlier replies in this chat may have come from other models.`;
   const first = messages[0];
   if (first?.role === "system") return [{ ...first, content: `${first.content}\n\n${note}` }, ...messages.slice(1)];
@@ -91,6 +86,26 @@ export interface RouterDeps {
   createAdapter?: (id: ProviderId) => ProviderAdapter;
   /** Asks the user whether to use a paid model for this reply. */
   confirmPaid?: (offer: PaidOffer) => Promise<boolean>;
+  /** Waits before the retry pass (replaced in tests). */
+  sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
+}
+
+/** How long to wait before giving free models that hit a server or network error one more try. */
+export const RETRY_DELAY_MS = 1200;
+
+function sleepFor(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(signal.reason ?? new DOMException("Aborted", "AbortError"));
+    const t = setTimeout(resolve, ms);
+    signal?.addEventListener(
+      "abort",
+      () => {
+        clearTimeout(t);
+        reject(signal.reason ?? new DOMException("Aborted", "AbortError"));
+      },
+      { once: true },
+    );
+  });
 }
 
 export type RouterEvent =
@@ -139,11 +154,7 @@ export function defaultOrder(catalog: ProviderConfig[] = CATALOG): ModelRef[] {
   return catalog.flatMap((p) => p.models.map((m) => ({ provider: p.id, model: m.id })));
 }
 
-export async function* route(
-  messages: ChatMessage[],
-  options: RouteOptions,
-  deps: RouterDeps,
-): AsyncGenerator<RouterEvent> {
+export async function* route(messages: ChatMessage[], options: RouteOptions, deps: RouterDeps): AsyncGenerator<RouterEvent> {
   const catalog = deps.catalog ?? CATALOG;
   const createAdapter = deps.createAdapter ?? ((id: ProviderId) => defaultCreateAdapter(id));
   const { tracker, spend } = deps;
@@ -156,6 +167,8 @@ export async function* route(
   const refs = mode.type === "locked" ? [{ provider: mode.provider, model: mode.model }] : (options.order ?? defaultOrder(catalog));
   const ready: Planned[] = [];
   const maybe: Planned[] = [];
+  // Resting only because of a recent server or network error: better than giving up.
+  const lastResort: Planned[] = [];
   const paidPlan: Planned[] = [];
   let retryAt: number | undefined;
   let anyKey = false;
@@ -181,6 +194,7 @@ export async function* route(
     }
     if (USABLE.includes(status.state)) (provider.lane === "paid" ? paidPlan : ready).push(planned);
     else if (status.state === "predicted_out") (provider.lane === "paid" ? paidPlan : maybe).push(planned);
+    else if (status.state === "cooling_down" && status.softCooldown && provider.lane === "free") lastResort.push(planned);
   }
 
   if (!anyKey) {
@@ -194,79 +208,92 @@ export async function* route(
   // A rejected key is rejected for every model of that provider: don't try its other models.
   const rejectedKeys = new Set<ProviderId>();
 
-  for (const p of [...ready, ...maybe, ...paidPlan]) {
-    if (rejectedKeys.has(p.provider)) continue;
-    let replyCostUsd: (u: Usage) => number = () => 0;
+  // Free models that failed with a server or network error before writing anything,
+  // tried once more if every model fails (one key, and the provider had a hiccup).
+  const transient: Planned[] = [];
+  // Free models first, then one retry of the free ones that hiccuped, then paid (so a retry is free).
+  const stages: Planned[][] = [[...ready, ...maybe, ...lastResort], transient, paidPlan];
 
-    if (p.lane === "paid") {
-      const pricing = catalog.find((c) => c.id === p.provider)?.pricing?.[p.model];
-      if (!pricing) continue;
-      // Worst case: the most tokens the prompt can be (not the estimate) and the longest reply allowed.
-      const maxUsd = costUsd(pricing, { inputTokens: maxMessageTokens(p.messages), outputTokens: p.maxOutput });
-      const remainingUsd = paid.monthlyCapUsd - spend.spentThisMonth();
-      // Worst case must fit under the cap, so the cap can never be exceeded.
-      if (maxUsd > remainingUsd) {
-        capBlocked = true;
+  for (let stage = 0; stage < stages.length; stage++) {
+    if (stage === 1) {
+      if (transient.length === 0) continue;
+      await (deps.sleep ?? sleepFor)(RETRY_DELAY_MS, options.signal);
+    }
+    for (const p of [...stages[stage]]) {
+      if (rejectedKeys.has(p.provider)) continue;
+      let replyCostUsd: (u: Usage) => number = () => 0;
+
+      if (p.lane === "paid") {
+        const pricing = catalog.find((c) => c.id === p.provider)?.pricing?.[p.model];
+        if (!pricing) continue;
+        // Worst case: the most tokens the prompt can be (not the estimate) and the longest reply allowed.
+        const maxUsd = costUsd(pricing, { inputTokens: maxMessageTokens(p.messages), outputTokens: p.maxOutput });
+        const remainingUsd = paid.monthlyCapUsd - spend.spentThisMonth();
+        // Worst case must fit under the cap, so the cap can never be exceeded.
+        if (maxUsd > remainingUsd) {
+          capBlocked = true;
+          continue;
+        }
+        if (!paidApproved) {
+          const estimatedUsd = costUsd(pricing, {
+            inputTokens: p.inputEstimate,
+            outputTokens: Math.min(TYPICAL_OUTPUT_TOKENS, p.maxOutput),
+          });
+          paidApproved = (await deps.confirmPaid?.({ provider: p.provider, model: p.model, estimatedUsd, maxUsd, remainingUsd })) ?? false;
+          if (!paidApproved) {
+            throw new NoModelAvailableError("paid_declined", "No free model could answer, and the paid model was declined", retryAt, lastError);
+          }
+        }
+        replyCostUsd = (u) => costUsd(pricing, u);
+      }
+
+      yield { type: "attempt", provider: p.provider, model: p.model, lane: p.lane, droppedMessages: p.dropped };
+
+      const adapter = createAdapter(p.provider);
+      let text = "";
+      let usage: Usage | undefined;
+      try {
+        for await (const event of adapter.stream(
+          { model: p.model, messages: p.messages, maxOutputTokens: p.maxOutput, signal: options.signal },
+          options.keys[p.provider]!,
+        )) {
+          if (event.type === "text") {
+            text += event.text;
+            yield event;
+          } else if (event.type === "usage") {
+            usage = event.usage;
+          } else {
+            tracker.recordRateLimitInfo(p.provider, p.model, event.info);
+          }
+        }
+      } catch (e) {
+        if (isAbortError(e)) {
+          // The user pressed Stop. The provider still counted the request.
+          tracker.recordSuccess(p.provider, p.model, { inputTokens: p.inputEstimate, outputTokens: estimateTokens(text) });
+          throw e;
+        }
+        if (!(e instanceof ProviderError)) throw e;
+        tracker.recordError(p.provider, p.model, e);
+        if (e.kind === "auth") rejectedKeys.add(p.provider);
+        lastError = e;
+        if (mode.type === "locked") throw e;
+        yield { type: "fallback", provider: p.provider, model: p.model, reason: describeError(e), kind: e.kind, discardText: text.length > 0 };
+        if (stage === 0 && (e.kind === "server" || e.kind === "network") && text.length === 0 && p.lane === "free") transient.push(p);
         continue;
       }
-      if (!paidApproved) {
-        const estimatedUsd = costUsd(pricing, {
-          inputTokens: p.inputEstimate,
-          outputTokens: Math.min(TYPICAL_OUTPUT_TOKENS, p.maxOutput),
-        });
-        paidApproved = (await deps.confirmPaid?.({ provider: p.provider, model: p.model, estimatedUsd, maxUsd, remainingUsd })) ?? false;
-        if (!paidApproved) {
-          throw new NoModelAvailableError("paid_declined", "No free model could answer, and the paid model was declined", retryAt, lastError);
-        }
-      }
-      replyCostUsd = (u) => costUsd(pricing, u);
+
+      const usageEstimated = !usage;
+      // Without counts from the provider, a paid reply is recorded at its upper bound, so spend is never under-counted.
+      const finalUsage = usage ?? {
+        inputTokens: p.lane === "paid" ? maxMessageTokens(p.messages) : p.inputEstimate,
+        outputTokens: p.lane === "paid" ? Math.min(p.maxOutput, maxTokens(text)) : estimateTokens(text),
+      };
+      tracker.recordSuccess(p.provider, p.model, finalUsage);
+      const cost = replyCostUsd(finalUsage);
+      if (cost > 0) spend.add(cost);
+      yield { type: "done", provider: p.provider, model: p.model, usage: finalUsage, usageEstimated, costUsd: cost };
+      return;
     }
-
-    yield { type: "attempt", provider: p.provider, model: p.model, lane: p.lane, droppedMessages: p.dropped };
-
-    const adapter = createAdapter(p.provider);
-    let text = "";
-    let usage: Usage | undefined;
-    try {
-      for await (const event of adapter.stream(
-        { model: p.model, messages: p.messages, maxOutputTokens: p.maxOutput, signal: options.signal },
-        options.keys[p.provider]!,
-      )) {
-        if (event.type === "text") {
-          text += event.text;
-          yield event;
-        } else if (event.type === "usage") {
-          usage = event.usage;
-        } else {
-          tracker.recordRateLimitInfo(p.provider, p.model, event.info);
-        }
-      }
-    } catch (e) {
-      if (isAbortError(e)) {
-        // The user pressed Stop. The provider still counted the request.
-        tracker.recordSuccess(p.provider, p.model, { inputTokens: p.inputEstimate, outputTokens: estimateTokens(text) });
-        throw e;
-      }
-      if (!(e instanceof ProviderError)) throw e;
-      tracker.recordError(p.provider, p.model, e);
-      if (e.kind === "auth") rejectedKeys.add(p.provider);
-      lastError = e;
-      if (mode.type === "locked") throw e;
-      yield { type: "fallback", provider: p.provider, model: p.model, reason: describeError(e), kind: e.kind, discardText: text.length > 0 };
-      continue;
-    }
-
-    const usageEstimated = !usage;
-    // Without counts from the provider, a paid reply is recorded at its upper bound, so spend is never under-counted.
-    const finalUsage = usage ?? {
-      inputTokens: p.lane === "paid" ? maxMessageTokens(p.messages) : p.inputEstimate,
-      outputTokens: p.lane === "paid" ? Math.min(p.maxOutput, maxTokens(text)) : estimateTokens(text),
-    };
-    tracker.recordSuccess(p.provider, p.model, finalUsage);
-    const cost = replyCostUsd(finalUsage);
-    if (cost > 0) spend.add(cost);
-    yield { type: "done", provider: p.provider, model: p.model, usage: finalUsage, usageEstimated, costUsd: cost };
-    return;
   }
 
   // ---- 3. Nothing worked ----
