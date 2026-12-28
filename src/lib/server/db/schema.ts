@@ -101,3 +101,28 @@ export const userData = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.name] })],
 );
+
+/**
+ * Crash reports, grouped: one row per kind of error, with a count.
+ * Scrubbed before saving (lib/errors/scrub.ts): no keys, emails, chat text or
+ * user ids. Capped at 500 rows; rows not seen for 30 days are deleted.
+ */
+export const errorReport = pgTable(
+  "error_report",
+  {
+    /** A hash of where + name + message with numbers removed. */
+    id: text("id").primaryKey(),
+    where: text("where").notNull(), // "client" or "server"
+    name: text("name").notNull(),
+    message: text("message").notNull(),
+    stack: text("stack").notNull().default(""),
+    path: text("path").notNull().default(""),
+    userAgent: text("user_agent").notNull().default(""),
+    release: text("release").notNull().default(""),
+    count: integer("count").notNull().default(1),
+    firstSeen: timestamp("first_seen").notNull().defaultNow(),
+    lastSeen: timestamp("last_seen").notNull().defaultNow(),
+    lastEmailedAt: timestamp("last_emailed_at"),
+  },
+  (t) => [index("error_report_last_seen_idx").on(t.lastSeen)],
+);

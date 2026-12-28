@@ -35,6 +35,10 @@ function AuthShell({ children }: { children: React.ReactNode }) {
             Privacy
           </Link>
           <span className="mx-2">·</span>
+          <Link href="/terms" className="hover:text-text">
+            Terms
+          </Link>
+          <span className="mx-2">·</span>
           <Link href="/" className="hover:text-text">
             About SynqAI
           </Link>
@@ -287,6 +291,17 @@ export function SignupView() {
             <PasswordField label="Password" id="password" value={password} onChange={setPassword} autoComplete="new-password" hint={`At least ${MIN_PASSWORD} characters. A short phrase is easiest to remember.`} />
             {error && <Notice tone="danger">{error}</Notice>}
             <Submit busy={busy}>Create account</Submit>
+            <p className="text-center text-xs leading-relaxed text-muted">
+              By creating an account you agree to the{" "}
+              <Link href="/terms" className="underline underline-offset-2 hover:text-text">
+                terms of use
+              </Link>{" "}
+              and{" "}
+              <Link href="/privacy" className="underline underline-offset-2 hover:text-text">
+                privacy page
+              </Link>
+              .
+            </p>
           </form>
           <p className="mt-6 text-center text-sm text-muted">
             Already have an account?{" "}

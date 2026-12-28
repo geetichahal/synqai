@@ -16,6 +16,7 @@ const STORED: [string, string][] = [
   ["Activity", "The last 200 answers and switches, for the quota page."],
   ["Paid spend", "How much the paid lane has spent this month."],
   ["Settings", "Model order, limits you edited, paid-lane settings and your theme."],
+  ["Error reports", "When a page crashes, what went wrong: the error message, the page's path (no ?query), the code location and the browser version. Never your keys, email, chats or account. Deleted once an error hasn't happened for 30 days."],
   ["Account", "Your name, your email address, and a scrypt hash of your password (never the password itself). Sessions record the browser and IP address they were made from, and expire after 7 days."],
 ];
 
@@ -115,7 +116,17 @@ export default function PrivacyPage() {
         </p>
 
         <H2>No tracking</H2>
-        <p className="text-muted">SynqAI has no ads, no analytics and no tracking cookies. The only cookie is your login session.</p>
+        <p className="text-muted">
+          SynqAI has no ads, no analytics and no tracking cookies. The only cookie is your login session. Crash reports (above) record errors,
+          not people: they aren&apos;t linked to your account, and keys, emails and chat text are removed before they&apos;re saved.
+        </p>
+        <p className="mt-3 text-muted">
+          Using SynqAI also means agreeing to the{" "}
+          <Link href="/terms" className="font-medium text-accent hover:underline">
+            terms of use
+          </Link>
+          .
+        </p>
 
         <div className="mt-12">
           <Link

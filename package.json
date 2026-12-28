@@ -14,7 +14,8 @@
     "eval": "vitest run -c vitest.eval.config.mts src/eval/run.eval.ts",
     "eval:live": "vitest run -c vitest.eval.config.mts src/eval/live.eval.ts",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "node scripts/migrate.mjs"
+    "db:migrate": "node scripts/migrate.mjs",
+    "errors": "node --env-file-if-exists=.env.local scripts/errors.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",

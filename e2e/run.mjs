@@ -14,8 +14,9 @@ import { BASE, chromePath } from "./helpers.mjs";
 import accounts from "./accounts.e2e.mjs";
 import password from "./password.e2e.mjs";
 import history from "./history.e2e.mjs";
+import errorsSuite from "./errors.e2e.mjs";
 
-const SUITES = { accounts, password, history };
+const SUITES = { accounts, password, history, errors: errorsSuite };
 const wanted = process.argv.slice(2).filter((a) => a in SUITES);
 const names = wanted.length ? wanted : Object.keys(SUITES);
 

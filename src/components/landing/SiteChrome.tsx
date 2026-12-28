@@ -54,6 +54,7 @@ const FOOTER = [
   { href: "/chat", label: "Chat" },
   { href: "/dashboard", label: "Usage" },
   { href: "/privacy", label: "Privacy" },
+  { href: "/terms", label: "Terms" },
 ];
 
 export function SiteFooter() {

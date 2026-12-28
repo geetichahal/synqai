@@ -40,7 +40,8 @@ SynqAI is a chat app for anyone who uses AI and doesn't want to pay for it. You 
 - **Your own private workspace**: chats, keys, memory, usage and settings are saved to your account, encrypted at rest, and synced across your devices and tabs; download or erase it any time
 - **Installable**: add it to your home screen or desktop
 - **Light and dark themes**, a sidebar on desktop and a menu on phones
-- **Landing page**: a simulated chat that shows the switch happening, a calculator that adds up your free daily quota, and a privacy page
+- **Landing page**: a simulated chat that shows the switch happening, a calculator that adds up your free daily quota, a privacy page and plain-language terms of use
+- **Error tracking**: crashes in the browser and on the server are saved (scrubbed of keys, emails and chat text) and emailed to the owner
 
 ![The usage dashboard, dark theme: models ready, free requests left, a 24-hour chart, and Gemini resting after its rate limit](docs/images/dashboard.png)
 
@@ -88,7 +89,7 @@ src/
     server/       auth, database schema and connection, encrypted per-user data, email
   eval/           the simulated world, scenarios and report
 drizzle/          SQL migrations
-e2e/              browser tests: accounts, password reset
+e2e/              browser tests: accounts, password reset, chat history, error reports
 ```
 
 ### Providers
@@ -240,9 +241,11 @@ Sign-up, log-in and sessions use **Better Auth** ([src/lib/server/auth.ts](src/l
 **How it's tested.**
 
 - **[accounts.test.ts](src/lib/server/accounts.test.ts): 16 integration tests** on the real routes and a real Postgres (PGlite, in memory). They cover sign-up, log-in being refused until the email is confirmed, short passwords, bad emails and wrong passwords, no plain password stored, log-out, a reset link that works once and logs out other devices, the same answer for unknown emails, the log-in rate limit, two users' data kept apart, encryption at rest (with a copied row refused), cross-site and signed-out writes refused, erasing data and deleting the account, the relay refusing signed-out visitors, and saved chats: kept out of the start-up load, readable only by their owner, bad names refused, and the 500-chat limit.
-- **[e2e/](e2e/): 56 browser checks** in Chrome against a production build, following the real confirmation and reset emails:
+- **[error-reports.test.ts](src/lib/server/error-reports.test.ts) and [scrub.test.ts](src/lib/errors/scrub.test.ts): 24 tests** for error tracking: every provider's key, emails, tokens, query strings and long quoted text removed; the same error grouped; the alert sent once then at most hourly; noise ignored; the 500-kind cap and 30-day clean-up; and `/api/errors` refusing other sites, oversized or malformed reports, and bursts.
+- **[e2e/](e2e/): 65 browser checks** in Chrome against a production build, following the real confirmation and reset emails:
   - [accounts.e2e.mjs](e2e/accounts.e2e.mjs) (23): sign-up and confirmation, old browser data moved into the account, a chat saved and still there after a reload and on a second device, a second user seeing none of it, log-out, being returned to the page you wanted, the "Continue as" screen and switching accounts, and the phone layout and menu.
   - [password.e2e.mjs](e2e/password.e2e.mjs) (13): the forgot-password flow, mismatched passwords, a used link refused, other devices logged out, the old password refused and the new one keeping the data, changing the password in Settings, and deleting the account.
+  - [errors.e2e.mjs](e2e/errors.e2e.mjs) (9): the terms page and its links, a crash in the page reported once and accepted, with the key, email and `?query` removed before it leaves the browser, and a malformed report refused.
   - [history.e2e.mjs](e2e/history.e2e.mjs) (20): chats saved, listed and reopened (also after a reload), chats kept out of the start-up load, renaming, pinning, searching, the same chats on a second device, switching blocked while an answer is being written, an answer landing in the chat it was asked in, deleting (from the account too), and the phone menu.
 - **On the live site (19 December 2026).** The same checks were run against the deployed site at [synqai-nu.vercel.app](https://synqai-nu.vercel.app), with its Neon database and real Gmail delivery, using two throwaway accounts that were deleted afterwards. **All 29 passed:**
   - *Signing in:* the emailed confirmation link signs the user in; the session cookie is `HttpOnly`, `Secure` and `SameSite=Lax`; a second device logs in with email and password and sees the same saved data; logging out on one device leaves the other signed in.
@@ -269,6 +272,15 @@ Sign-up, log-in and sessions use **Better Auth** ([src/lib/server/auth.ts](src/l
 The router runs **in the browser**. Some providers block direct browser calls (CORS), so requests go through [/api/relay](src/app/api/relay/[provider]/[...path]/route.ts), which forwards them unchanged and streams the reply back. The relay only works for signed-in users, stores and logs nothing, forwards only the headers the provider needs (never cookies), and only allows the eight provider APIs and their chat and model-list endpoints, so it can't be used as an open proxy. `/privacy` lists everything that is stored and how it's protected.
 
 Every page has a **Content Security Policy** whose `connect-src 'self'` lets the page send data only back to SynqAI, so even injected script couldn't post keys to another server. It also blocks framing, MIME sniffing and referrers, and allows the microphone for this site only.
+
+### Error tracking
+
+Errors are caught in three places: the browser's own `error` and `unhandledrejection` events, React error boundaries ([error.tsx](src/app/error.tsx), [global-error.tsx](src/app/global-error.tsx)) that also show a "Something went wrong · Try again" screen, and Next.js's `onRequestError` hook ([instrumentation.ts](src/instrumentation.ts)) for pages, API routes and server actions. Built in rather than a hosted service: no extra account, no third-party script, and the CSP stays `connect-src 'self'`.
+
+- **Scrubbed twice** ([scrub.ts](src/lib/errors/scrub.ts)): in the browser before sending, and on the server before saving. API keys of every provider, bearer tokens, emails, `?query` strings, long quoted text and long tokens are replaced. Reports aren't linked to an account.
+- **Grouped**: one row per kind of error (a hash of where, name and message with numbers removed) with a count, so a crash loop is one row, not thousands. Noise is dropped: pressing Stop, being offline, `ResizeObserver` warnings, browser extensions, an old tab after a deploy.
+- **Bounded**: at most 10 reports per page load and 20 per minute per address, 16 KB per report, 500 kinds in the table, and kinds unseen for 30 days are deleted.
+- **Alerts**: with `ERROR_ALERT_EMAIL` set, the owner gets an email the first time a kind appears and at most once an hour after that ([error-reports.ts](src/lib/server/error-reports.ts)). The hourly limit is claimed in a single `UPDATE`, so two reports at once can't both send. `npm run errors` lists them all.
 
 ### Installable app (PWA)
 
@@ -349,6 +361,7 @@ In Vercel → the project → **Settings → Environment Variables**, add these 
 | `SMTP_USER` | the full Gmail address |
 | `SMTP_PASS` | the 16-letter app password, no spaces |
 | `MAIL_FROM` | `SynqAI <the same Gmail address>` |
+| `ERROR_ALERT_EMAIL` | optional: where crash alerts go (any inbox you read) |
 
 The full list with comments is in [.env.example](.env.example). A running deployment only reads variables when it is built, so after adding or editing any of them, go to **Deployments → ⋯ → Redeploy**.
 
@@ -357,6 +370,10 @@ The full list with comments is in [.env.example](.env.example). A running deploy
 1. Open the main address (`BETTER_AUTH_URL`), sign up with a real inbox, and wait for "Confirm your email".
 2. Click the link. The device that opens the link is the one that gets signed in; on any other device, just log in with the same email and password.
 3. Log out, use **Forgot password**, and check that the reset email arrives too.
+
+### Seeing errors
+
+With `ERROR_ALERT_EMAIL` set, new kinds of error arrive by email. To see the full list, copy the database address once with `npx vercel env pull .env.local` (git-ignored), then run `npm run errors`; after deploying a fix, `npm run errors -- --clear` empties the list.
 
 ### When something doesn't work
 
