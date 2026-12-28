@@ -41,7 +41,7 @@ SynqAI is a chat app for anyone who uses AI and doesn't want to pay for it. You 
 - **Installable**: add it to your home screen or desktop
 - **Light and dark themes**, a sidebar on desktop and a menu on phones
 - **Landing page**: a simulated chat that shows the switch happening, a calculator that adds up your free daily quota, a privacy page and plain-language terms of use
-- **Error tracking**: crashes in the browser and on the server are saved (scrubbed of keys, emails and chat text) and emailed to the owner
+- **Error tracking**: crashes in the browser and on the server are saved, scrubbed of keys, emails and chat text, and can be emailed to the owner
 
 ![The usage dashboard, dark theme: models ready, free requests left, a 24-hour chart, and Gemini resting after its rate limit](docs/images/dashboard.png)
 
@@ -74,8 +74,10 @@ The evaluation also found two real problems, both fixed: the spending cap *could
 ```
 src/
   app/            pages: (app)/ holds the signed-in pages (chat, setup, settings, dashboard, memory, leaderboard)
-                  behind one shell; /login, /signup, /verify-email, /forgot-password, /reset-password, /privacy
-    api/          auth/ (Better Auth), data/ (each user's data), relay/ (to the AI providers)
+                  behind one shell; /login, /signup, /verify-email, /forgot-password, /reset-password, /privacy, /terms;
+                  error.tsx and global-error.tsx show a crash screen and report it
+    api/          auth/ (Better Auth), data/ (each user's data), relay/ (to the AI providers), errors/ (crash reports)
+  instrumentation.ts  sends server errors to the error tracker
   components/     UI, one folder per page
   lib/
     providers/    one adapter interface, three adapters, the free-model catalog, key checks
@@ -273,6 +275,20 @@ The router runs **in the browser**. Some providers block direct browser calls (C
 
 Every page has a **Content Security Policy** whose `connect-src 'self'` lets the page send data only back to SynqAI, so even injected script couldn't post keys to another server. It also blocks framing, MIME sniffing and referrers, and allows the microphone for this site only.
 
+### Terms of use
+
+[/terms](src/app/terms/page.tsx) is written in plain language, with a short version at the top. It covers:
+
+- **What SynqAI is:** a free app that uses keys you add, so it doesn't sell AI access itself.
+- **Your keys:** you follow each provider's rules, free limits can change, and paid keys are billed by the provider.
+- **Fair use:** nothing illegal, no getting into other people's accounts, and no using the relay for anything but chatting.
+- **AI answers can be wrong:** don't rely on them for medical, legal, financial or safety decisions.
+- **Your content stays yours.**
+- **Offered "as is":** no promise it will always be available or error-free.
+- **Leaving and changes:** you can delete your account any time, and important changes to the terms are announced first.
+
+Sign-up says that creating an account means agreeing to the terms and the privacy page. The terms are linked from the footer, the login and sign-up pages, and the privacy page. They're a sensible starting point, not legal advice.
+
 ### Error tracking
 
 Errors are caught in three places: the browser's own `error` and `unhandledrejection` events, React error boundaries ([error.tsx](src/app/error.tsx), [global-error.tsx](src/app/global-error.tsx)) that also show a "Something went wrong · Try again" screen, and Next.js's `onRequestError` hook ([instrumentation.ts](src/instrumentation.ts)) for pages, API routes and server actions. Built in rather than a hosted service: no extra account, no third-party script, and the CSP stays `connect-src 'self'`.
@@ -280,7 +296,7 @@ Errors are caught in three places: the browser's own `error` and `unhandledrejec
 - **Scrubbed twice** ([scrub.ts](src/lib/errors/scrub.ts)): in the browser before sending, and on the server before saving. API keys of every provider, bearer tokens, emails, `?query` strings, long quoted text and long tokens are replaced. Reports aren't linked to an account.
 - **Grouped**: one row per kind of error (a hash of where, name and message with numbers removed) with a count, so a crash loop is one row, not thousands. Noise is dropped: pressing Stop, being offline, `ResizeObserver` warnings, browser extensions, an old tab after a deploy.
 - **Bounded**: at most 10 reports per page load and 20 per minute per address, 16 KB per report, 500 kinds in the table, and kinds unseen for 30 days are deleted.
-- **Alerts**: with `ERROR_ALERT_EMAIL` set, the owner gets an email the first time a kind appears and at most once an hour after that ([error-reports.ts](src/lib/server/error-reports.ts)). The hourly limit is claimed in a single `UPDATE`, so two reports at once can't both send. `npm run errors` lists them all.
+- **Alerts (optional)**: with `ERROR_ALERT_EMAIL` set, the owner gets an email the first time a kind appears and at most once an hour after that ([error-reports.ts](src/lib/server/error-reports.ts)). The hourly limit is claimed in a single `UPDATE`, so two reports at once can't both send. `npm run errors` lists them all.
 
 ### Installable app (PWA)
 
@@ -403,3 +419,5 @@ Vercel → **Logs** shows every failure, and email failures are written as `[ema
 Added along the way: compare mode, the prompt improver, memory across providers, budget alerts, the model leaderboard, file uploads and voice typing.
 
 Then a production pass: an audit (a content security policy, a patched KaTeX, the relay limited to signed-in users), email accounts with a Postgres database and encrypted per-user data, a provider contract test across all eight adapters, a graded live evaluation, and a redesign around one neutral visual system.
+
+Last, error tracking and a terms of use page, before inviting real users.
